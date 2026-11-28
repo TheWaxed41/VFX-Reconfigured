@@ -63,7 +63,7 @@ Shader "VolumetricExplosionFX/ExoticGlow"
                 float sc=max(sigma*_ExGlow.z,1e-3);
                 float core=exp(-b2/(sc*sc));
                 float3 c=(_ExEdge.rgb*glow+_ExCore.rgb*core*2)*_ExGlow.y*column;
-                c*=VefxCloudSeenAt(i.screen.xy/i.screen.w,i.view,i.front);
+                c=VefxCloudDim(c,VefxCloudSeenAt(i.screen.xy/i.screen.w,i.view,i.front));
                 return float4(max(c,0),0);
             }
             ENDCG

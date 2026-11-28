@@ -76,7 +76,7 @@ Shader "VolumetricExplosionFX/NukeGlare"
                 }
                 float2 ug=i.uv/max(min(_Glare.x,i.size),1e-3);
                 float r2=dot(ug,ug), r=sqrt(r2);
-                if(r>1||i.seen<0.001) return float4(h*cloud,0);
+                if(r>1||i.seen<0.001) return float4(VefxCloudDim(h,cloud),0);
                 float flash=_Glare.y, bloom=_Glare.z;
                 float3 warm=lerp(float3(1,0.6,0.28),float3(1,0.97,0.92),saturate(_Glare.w));
                 // The flash: a blinding core, a wide halo and six faint diffraction rays.
@@ -85,7 +85,7 @@ Shader "VolumetricExplosionFX/NukeGlare"
                 float3 c=float3(1,0.98,0.95)*exp(-r2*60)*2*flash+warm*(exp(-r*7)*1.5+exp(-r*3.2)*(1-r)*0.6+rays)*flash;
                 // The bloom of the white-hot ball: a soft glow spilling round it.
                 c+=warm*(exp(-r*4.5)*(1-r))*bloom*0.55;
-                return float4((c*i.seen+h)*cloud,0);
+                return float4(VefxCloudDim(c*i.seen+h,cloud),0);
             }
             ENDCG
         }

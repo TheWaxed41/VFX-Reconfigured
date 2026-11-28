@@ -52,7 +52,8 @@ Shader "VolumetricExplosionFX/Composite"
             float4 frag(v2f_img i):SV_Target
             {
                 float4 c=Volumes(i);
-                if(_VefxCloudOcc>0.5) c*=CloudThrough(i.uv);
+                // (VFX Reconfigured 0.11.3: the colour dimmed in the clouds' light, not on the screen: VefxCloudDim)
+                if(_VefxCloudOcc>0.5) { float v=CloudThrough(i.uv); c.rgb=VefxCloudDim(c.rgb,v); c.a*=v; }
                 // What the cloud hid of a flame in front of it comes back (the flame was drawn into the image before), where
                 // the flame is nearer than the cloud's front.
                 if(_VefxOverlayOn>0.5)

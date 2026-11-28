@@ -57,6 +57,39 @@ float VefxCloudSeen(float2 uv,float3 dir,float k,float front)
     }
     return exp2(share*log2(max(through,1e-3)));
 }
+// VFX Reconfigured 0.11.3: the dimming is done in the light the clouds are blended in. EVE (Scatterer's version of its
+// composite) takes the background out of Scatterer's tonemapping (TONEMAPPING_MODE, a global Scatterer sets), multiplies it
+// by the light through the clouds, adds the clouds and tonemaps again. Multiplied on the screen's tonemapped colour
+// instead, a fireball behind a thin cloud letting a tenth of the light through went nearly black; in the light it stays a
+// glow through the cloud. The curves are the shapes Scatterer's settings name (written out here, not copied): 2, a
+// filmic curve, ((1.71x+0.15)x+0.004)/((1.71x+1.5)x+0.06)-1/15 scaled to white 1.3148; 1, an exponential 1-exp(-x);
+// 0, none.
+int TONEMAPPING_MODE;
+float3 VefxToneOut(float3 x)
+{
+    if(TONEMAPPING_MODE==2) return (((1.71*x+0.15)*x+0.004)/((1.71*x+1.5)*x+0.06)-1.0/15)*1.31483781;
+    if(TONEMAPPING_MODE==1) return 1-exp(-x);
+    return x;
+}
+float3 VefxToneIn(float3 y)
+{
+    if(TONEMAPPING_MODE==2)
+    {
+        // (the curve's quadratic solved for x, written to stay exact where its leading term vanishes)
+        float3 s=min(max(y,0)/1.31483781,0.92)+1.0/15;   // (the curve never reaches 14/15: kept below; a core brighter than white stays brighter)
+        float3 a=1.71*(s-1), b=1.5*s-0.15, c=0.06*s-0.004;
+        return max(2*c/max(sqrt(max(b*b-4*a*c,0))-b,1e-6),0);
+    }
+    if(TONEMAPPING_MODE==1) return -log(1-clamp(y,0,0.995));
+    return y;
+}
+// A colour drawn on the screen (tonemapped) with the share v of its light left after the clouds in front of it.
+float3 VefxCloudDim(float3 c,float v)
+{
+    if(v>=0.999) return c;
+    if(TONEMAPPING_MODE!=1&&TONEMAPPING_MODE!=2) return c*v;
+    return max(VefxToneOut(VefxToneIn(c)*v),0);
+}
 // The same for a glare or glow anchored in the world: viewPos, the pixel's point on its camera-facing quad (view space);
 // front, the distance from the eye to what gives the light (m).
 float VefxCloudSeenAt(float2 uv,float3 viewPos,float front)

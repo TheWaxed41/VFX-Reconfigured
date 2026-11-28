@@ -42,7 +42,7 @@ Shader "VolumetricExplosionFX/HeroFlare"
                 float r2=dot(i.uv,i.uv);
                 float core=exp(-r2*40), halo=exp(-sqrt(r2)*5)*saturate(1-r2);
                 float3 warm=lerp(float3(1,0.62,0.3),float3(1,0.95,0.88),saturate(_Flare.w));
-                return float4(warm*(core*1.1+halo*0.35)*_Flare.y*VefxCloudSeenAt(i.screen.xy/i.screen.w,i.view,i.front),0);
+                return float4(VefxCloudDim(warm*(core*1.1+halo*0.35)*_Flare.y,VefxCloudSeenAt(i.screen.xy/i.screen.w,i.view,i.front)),0);
             }
             ENDCG
         }

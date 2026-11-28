@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.11.3
+- Thin clouds no longer hide an explosion behind them completely: how much shows depends on how much light the cloud lets
+  through, as EVE does it. EVE blends its clouds in Scatterer's untonemapped light; the explosion was dimmed on the
+  screen's tonemapped colour instead, so a cloud letting a tenth of the light through turned a white-hot fireball nearly
+  black. It is now dimmed in the same light (Scatterer's tonemapper undone, then applied again): a bright fireball glows
+  through a thin cloud, a thick deck still hides it. The same goes for the glare, the glow of lit air, the antimatter
+  glow and the core glare.
+- Shaders changed (CloudHide.cginc, so Composite, NukeGlare, ExoticGlow, HeroFlare): rebuild with Unity (`tools/make.py`).
+
 ## 0.11.2
 - Explosions in front of EVE's volumetric clouds show in full again. 0.11.1 took the whole height of the cloud layers
   (ground haze up to the top of the deck) for evenly spread cloud, so an explosion in front of a dense deck was dimmed
