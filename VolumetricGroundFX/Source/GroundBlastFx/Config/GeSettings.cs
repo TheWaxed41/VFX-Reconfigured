@@ -115,9 +115,26 @@ namespace GroundBlastFx.Config
         /// <summary>À appeler après toute modification depuis l'UI : applique au renderer et enregistre.</summary>
         public static void NotifyChanged()
         {
+            SavePending = false;
             Save();
             try { Changed?.Invoke(); }
             catch (Exception e) { GeLog.ExceptionOnce("GeSettings.Changed", e); }
+        }
+
+        // VFX Reconfigured: applied at once, written to Settings.cfg later (once the slider is let go, or by the settings
+        // window's own delayed save): a slider dragged wrote the file at every step.
+        public static bool SavePending { get; private set; }
+        public static void ApplyChanged()
+        {
+            SavePending = true;
+            try { Changed?.Invoke(); }
+            catch (Exception e) { GeLog.ExceptionOnce("GeSettings.Changed", e); }
+        }
+        public static void SavePendingNow()
+        {
+            if (!SavePending) return;
+            SavePending = false;
+            Save();
         }
 
         /// <summary>Réinitialise seulement les deux nouveaux réglages, en gardant les préférences existantes.</summary>

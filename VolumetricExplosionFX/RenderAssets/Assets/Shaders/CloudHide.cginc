@@ -1,0 +1,68 @@
+#ifndef VEFX_CLOUD_HIDE
+#define VEFX_CLOUD_HIDE
+// VFX Reconfigured 0.11.2: how much of an effect shows through EVE's raymarched clouds in front of it (Composite,
+// NukeGlare, ExoticGlow, HeroFlare). Declare _CameraDepthTexture before including this file.
+//
+// EVE publishes, for the camera being drawn:
+//  - scattererReconstructedCloud: the cloud image; alpha is the light that gets through the clouds on the pixel (white
+//    where there are none).
+//  - historyDistance (RHalf): the clouds' distance along the pixel's ray, weighted by what they hide, in units of 100 m
+//    (EVE's reconstruct shader writes distance * 0.01 and reads it back * 100; -1: none). Last frame's, which is close
+//    enough for a cloud.
+// An effect nearer than that distance is in front of the clouds and shows fully; one beyond it is dimmed by all of their
+// light (a soft step across 40% of the distance). The layers' altitudes are only a fallback without historyDistance: they
+// spread the cloud evenly through the whole height of the layers, and a thin haze band the eye stands in dimmed an
+// explosion in front of a dense deck as if the deck were before it.
+sampler2D scattererReconstructedCloud, historyDistance;
+float _VefxCloudOcc, _VefxCloudDist;
+float4 _VefxCloudLo, _VefxCloudHi, _VefxEyeUp, _VefxPlanetRadius;
+
+// Length of the ray [0, len] inside the sphere of altitude h (radius R + h); the eye at altitude alt, b = the eye's
+// distance from the centre times the cosine of the ray to the zenith. (The altitude difference is exact: the sphere's
+// equation written from it keeps float precision at a planet's radius.)
+float VefxInSphere(float b,float alt,float h,float R,float len)
+{
+    float q=(alt-h)*(2*R+alt+h);
+    float disc=b*b-q;
+    if(disc<=0) return 0;
+    float s=sqrt(disc);
+    return max(min(-b+s,len)-max(-b-s,0),0);
+}
+float VefxInLayers(float b,float alt,float R,float len)
+{
+    float sum=0;
+    [unroll] for(int k=0;k<4;k++)
+        if(_VefxCloudHi[k]>_VefxCloudLo[k]) sum+=max(VefxInSphere(b,alt,_VefxCloudHi[k],R,len)-VefxInSphere(b,alt,_VefxCloudLo[k],R,len),0);
+    return sum;
+}
+// uv: the pixel on the screen; dir: its world ray (unit); k: the ray's length per metre of eye depth; front: the effect's
+// distance along the ray (m). 1: nothing in front.
+float VefxCloudSeen(float2 uv,float3 dir,float k,float front)
+{
+    if(_VefxCloudOcc<0.5) return 1;
+    float through=saturate(tex2Dlod(scattererReconstructedCloud,float4(uv,0,0)).a);
+    if(through>0.995) return 1;
+    float share;
+    float D=_VefxCloudDist>0.5?tex2Dlod(historyDistance,float4(uv,0,0)).r*100:-1;
+    if(D>0) share=saturate((front-0.8*D)/(0.4*D+1));
+    else
+    {
+        // (the sky's depth is the far plane: kept finite)
+        float scene=max(min(LinearEyeDepth(SAMPLE_DEPTH_TEXTURE_LOD(_CameraDepthTexture,float4(uv,0,0))),2e6)*k,front);
+        float R=_VefxPlanetRadius.x, alt=_VefxEyeUp.w;
+        float b=(R+alt)*dot(_VefxEyeUp.xyz,dir);
+        float total=VefxInLayers(b,alt,R,scene);
+        if(total<1) return 1;
+        share=saturate(VefxInLayers(b,alt,R,front)/total);
+    }
+    return exp2(share*log2(max(through,1e-3)));
+}
+// The same for a glare or glow anchored in the world: viewPos, the pixel's point on its camera-facing quad (view space);
+// front, the distance from the eye to what gives the light (m).
+float VefxCloudSeenAt(float2 uv,float3 viewPos,float front)
+{
+    float d=max(length(viewPos),1e-3);
+    float3 dir=mul((float3x3)UNITY_MATRIX_I_V,viewPos/d);
+    return VefxCloudSeen(uv,dir,d/max(-viewPos.z,1e-3),front);
+}
+#endif

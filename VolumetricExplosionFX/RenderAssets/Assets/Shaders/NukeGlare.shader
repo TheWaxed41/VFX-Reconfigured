@@ -25,8 +25,12 @@ Shader "VolumetricExplosionFX/NukeGlare"
             #include "UnityCG.cginc"
             UNITY_DECLARE_DEPTH_TEXTURE(_CameraDepthTexture);
             float4 _Glare, _Halo;
+            #include "CloudHide.cginc"
             // uv: offset from the centre in metres (the quad holds the glare and the halo of lit air round the cloud).
-            struct v2f { float4 pos:SV_POSITION; float2 uv:TEXCOORD0; float seen:TEXCOORD1; float size:TEXCOORD2; };
+            // (VFX Reconfigured 0.11.2: view, screen, front: for EVE's clouds in front of it, CloudHide.cginc; drawn over
+            // them, the glare and the halo showed through them round the hidden cloud as a glowing outline.)
+            struct v2f { float4 pos:SV_POSITION; float2 uv:TEXCOORD0; float seen:TEXCOORD1; float size:TEXCOORD2;
+                float3 view:TEXCOORD3; float4 screen:TEXCOORD4; float front:TEXCOORD5; };
             // How much of the fireball's centre the eye sees: the scene's depth around its pixel against its own.
             float Seen(float3 centre,float dist)
             {
@@ -49,15 +53,19 @@ Shader "VolumetricExplosionFX/NukeGlare"
                 float3 centre=mul(unity_ObjectToWorld,float4(0,0,0,1)).xyz;
                 float3 view=mul(UNITY_MATRIX_V,float4(centre,1)).xyz;
                 float dist=max(-view.z,0.5);
+                o.front=length(view);
                 float size=min(max(_Glare.x,_Halo.y>0.001?_Halo.x:0),0.6*dist);
                 view.xy+=vertex.xy*size;
                 o.pos=mul(UNITY_MATRIX_P,float4(view,1));
+                o.view=view; o.screen=ComputeScreenPos(o.pos);
                 o.uv=vertex.xy*size; o.size=size;
                 o.seen=-view.z>0.5?Seen(centre,dist):0;
                 return o;
             }
             float4 frag(v2f i):SV_Target
             {
+                float cloud=VefxCloudSeenAt(i.screen.xy/i.screen.w,i.view,i.front);
+                if(cloud<0.002) return 0;
                 float3 h=0;
                 // The air round the glowing cloud lit by it: a wide orange glow (at night above all).
                 if(_Halo.y>0.001)
@@ -68,7 +76,7 @@ Shader "VolumetricExplosionFX/NukeGlare"
                 }
                 float2 ug=i.uv/max(min(_Glare.x,i.size),1e-3);
                 float r2=dot(ug,ug), r=sqrt(r2);
-                if(r>1||i.seen<0.001) return float4(h,0);
+                if(r>1||i.seen<0.001) return float4(h*cloud,0);
                 float flash=_Glare.y, bloom=_Glare.z;
                 float3 warm=lerp(float3(1,0.6,0.28),float3(1,0.97,0.92),saturate(_Glare.w));
                 // The flash: a blinding core, a wide halo and six faint diffraction rays.
@@ -77,7 +85,7 @@ Shader "VolumetricExplosionFX/NukeGlare"
                 float3 c=float3(1,0.98,0.95)*exp(-r2*60)*2*flash+warm*(exp(-r*7)*1.5+exp(-r*3.2)*(1-r)*0.6+rays)*flash;
                 // The bloom of the white-hot ball: a soft glow spilling round it.
                 c+=warm*(exp(-r*4.5)*(1-r))*bloom*0.55;
-                return float4(c*i.seen+h,0);
+                return float4((c*i.seen+h)*cloud,0);
             }
             ENDCG
         }

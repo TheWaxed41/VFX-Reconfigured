@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.11.2
+- Explosions in front of EVE's volumetric clouds show in full again. 0.11.1 took the whole height of the cloud layers
+  (ground haze up to the top of the deck) for evenly spread cloud, so an explosion in front of a dense deck was dimmed
+  almost as if behind it. The explosion is now compared with EVE's own distance to the clouds on each pixel: nearer, it
+  shows fully; beyond, the clouds hide it. (Without that distance, from other EVE builds, the layers are still used.)
+- No more glowing outline round an explosion hidden behind clouds. The nuclear glare and the glow of lit air round it,
+  the antimatter glow and a fireball's core glare are drawn separately and were never hidden by the clouds; they are
+  now. The faint edge of the cloud also takes its depth from further around, or from the explosion itself.
+- The spark hiss of a venting battery or burning lithium stops while the explosion is frozen (photo mode, time zones).
+- Ground effect settings are no longer written to disk at every step of a slider drag: they apply at once and are saved
+  when the mouse is let go, or with the settings window's own delayed save.
+- Shaders changed (Composite, NukeGlare, ExoticGlow, HeroFlare; new include CloudHide.cginc): rebuild with Unity
+  (`tools/make.py`).
+
 ## 0.11.1
 - Explosions behind EVE's volumetric clouds are hidden by them again. EVE (the raymarched clouds preview) lays its clouds
   over the scene at the start of the transparent pass, long before the moment 0.3.x looked for them, so large explosions

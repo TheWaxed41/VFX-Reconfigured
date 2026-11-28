@@ -25,6 +25,12 @@ namespace VolumetricExplosionFX.Rendering
         // front: the share of the ray's length inside the cloud layers (altitudes, the caller's) before the front, against
         // up to the scene's depth (Beer-Lambert: light through = alpha ^ share). (1.1-0.11.0 compared the image before and
         // after a probe drawn at Overlay-1; EVE's clouds are drawn long before that, so nothing was ever hidden.)
+        // VFX Reconfigured 0.11.2: EVE's own cloud distance ("historyDistance", CloudHide.cginc) says whether the front is
+        // before the clouds or behind them; the layers are only the fallback without it (they took the whole height of the
+        // layers for cloud, and an explosion in front of the deck was dimmed as if behind it). Set before the transparent
+        // pass, every frame: the glare, the exotic glow and the core flare (drawn in it) are hidden by the clouds as well.
+        static readonly int CloudDistId=Shader.PropertyToID("_VefxCloudDist"), FrontFallbackId=Shader.PropertyToID("_VefxFrontFallback");
+        internal bool CloudDistance;   // EVE publishes its clouds' distance
         static readonly int CloudOccId=Shader.PropertyToID("_VefxCloudOcc"), CloudLoId=Shader.PropertyToID("_VefxCloudLo"), CloudHiId=Shader.PropertyToID("_VefxCloudHi"),
             EyeUpId=Shader.PropertyToID("_VefxEyeUp"), PlanetRadiusId=Shader.PropertyToID("_VefxPlanetRadius"), FrustumId=Shader.PropertyToID("_VefxFrustum");
         internal bool CloudOcclusion; internal Vector4 CloudLo, CloudHi, EyeUp;   // layers' bottoms and tops (m); EyeUp: up at the eye (xyz), the eye's altitude (w, m)
@@ -157,6 +163,21 @@ namespace VolumetricExplosionFX.Rendering
         }
         internal void End()
         {
+            if(current!=null)
+            {
+                current.SetGlobalFloat(CloudOccId,occluding?1:0);
+                if(occluding)
+                {
+                    current.SetGlobalFloat(CloudDistId,CloudDistance?1:0);
+                    current.SetGlobalVector(CloudLoId,CloudLo); current.SetGlobalVector(CloudHiId,CloudHi);
+                    current.SetGlobalVector(EyeUpId,EyeUp); current.SetGlobalVector(PlanetRadiusId,new Vector4(PlanetRadius,0,0,0));
+                    current.SetGlobalMatrix(FrustumId,frustum);
+                    // (for the fringe with no front of its own: the nearest volume's centre)
+                    float nearest=float.MaxValue;
+                    for(int i=0;i<count;i++) if(fronts[i]&&depths[i]<nearest) nearest=depths[i];
+                    current.SetGlobalFloat(FrontFallbackId,nearest<float.MaxValue?Mathf.Sqrt(nearest):0);
+                }
+            }
             if(current!=null&&after!=null&&count>0)
             {
                 for(int i=0;i<count;i++)
@@ -188,12 +209,7 @@ namespace VolumetricExplosionFX.Rendering
                 }
                 ShowFrontDepth(camera,any);
                 // ---- after the transparent pass: engine flames in front of the clouds, then the composite ----
-                if(occlude)
-                {
-                    after.SetGlobalVector(CloudLoId,CloudLo); after.SetGlobalVector(CloudHiId,CloudHi);
-                    after.SetGlobalVector(EyeUpId,EyeUp); after.SetGlobalVector(PlanetRadiusId,new Vector4(PlanetRadius,0,0,0));
-                    after.SetGlobalMatrix(FrustumId,frustum);
-                }
+                // (the cloud globals were set before the transparent pass; the composite hides only with a front)
                 after.SetGlobalFloat(CloudOccId,occlude?1:0);
                 bool overlay=false;
                 if(any&&Overlays!=null)

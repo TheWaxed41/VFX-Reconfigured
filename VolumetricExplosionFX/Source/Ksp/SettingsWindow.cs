@@ -143,6 +143,7 @@ namespace VolumetricExplosionFX.Ksp
         }
         void SaveNow()
         {
+            GroundBlastFx.Config.GeSettings.SavePendingNow();   // VFX Reconfigured: the ground settings changed here, saved with ours
             if(SettingsStore.Save()) { dirty=false; saveFailed=false; savedAt=Time.unscaledTime; }
             else saveFailed=true; // Keep changes dirty; a new change or closing the window retries.
         }

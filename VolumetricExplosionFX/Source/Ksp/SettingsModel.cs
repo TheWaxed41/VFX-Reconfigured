@@ -29,7 +29,7 @@ namespace VolumetricExplosionFX.Rendering
             string Int(float v) { return v.ToString("0",text.Culture); }
             var m=new UiModel { Title="Volumetric FX Reconfigured", Reset=L("VfxrDefaults","Defaults"), Close=h.Close, ResetAll=h.Reset, Changed=h.Changed, Status=h.Status };
             var r=GroundBlastFx.Config.GeSettings.Renderer;
-            Action ground=GroundBlastFx.Config.GeSettings.NotifyChanged;
+            Action ground=GroundBlastFx.Config.GeSettings.ApplyChanged;   // VFX Reconfigured: written with the window's delayed save (SettingsWindow.SaveNow), not at every slider step
 
             // ---------------- Performance ----------------
             var perf=Page(m,L("VfxrPerformance","Performance"));

@@ -160,6 +160,8 @@ namespace GroundBlastFx.Core
             try
             {
                 float dt = Time.deltaTime;
+                // VFX Reconfigured: a changed setting is written once the mouse button is up (not at every slider step).
+                if (GeSettings.SavePending && !Input.GetMouseButton(0)) GeSettings.SavePendingNow();
                 _demo.Update(dt);
                 _stockFx.Tick(dt);
                 PhysicsParams p = GeConfig.Physics;
@@ -317,6 +319,7 @@ namespace GroundBlastFx.Core
             GameEvents.onVesselGoOffRails.Remove(OnVesselLoaded);
             GameEvents.onGameSceneLoadRequested.Remove(OnSceneLoadRequested);
             GeSettings.Changed -= OnSettingsChanged;
+            GeSettings.SavePendingNow();   // VFX Reconfigured
             try { _probe.Dispose(); } catch (Exception e) { GeLog.ExceptionOnce("SurfaceProbe.Dispose", e); }
             try { _renderer.Submit(_clusters, 0, _marks, 0); } catch (Exception) { }
             SafeShutdown(_renderer);

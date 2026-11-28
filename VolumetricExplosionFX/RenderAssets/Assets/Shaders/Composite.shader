@@ -19,55 +19,34 @@ Shader "VolumetricExplosionFX/Composite"
             float _VefxCompositeSpread;   // tap offset in texels (0.6 reduced resolution, wider at full resolution)
             sampler2D _VefxOverlay, _VefxOverlayZ; float _VefxOverlayOn;   // 1.1: engine flames in front of the clouds, drawn again over them
             // 1.1: hidden behind another mod's clouds (LowResVolumes).
-            // VFX Reconfigured 0.11.1: EVE's own cloud image (alpha: the light that gets through the clouds on the pixel,
-            // white where there are none) and the layers' altitudes: the share of the ray's cloud in front of the volume's
-            // front is the share of the ray's length inside the layers that lies before the front (up to the scene's depth,
-            // as EVE marches), and the volume is dimmed by alpha ^ share (Beer-Lambert, even density along the ray).
-            sampler2D _VefxLowResFront, scattererReconstructedCloud; float4 _VefxLowResFront_TexelSize;
+            // VFX Reconfigured 0.11.2: by EVE's own cloud image and cloud distance (CloudHide.cginc).
+            sampler2D _VefxLowResFront; float4 _VefxLowResFront_TexelSize;
             UNITY_DECLARE_DEPTH_TEXTURE(_CameraDepthTexture);
-            float _VefxCloudOcc; float4 _VefxCloudLo, _VefxCloudHi, _VefxEyeUp, _VefxPlanetRadius; float4x4 _VefxFrustum;
-            // Length of the ray [0, len] inside the sphere of altitude h (radius R + h); the eye at altitude alt, b = the
-            // eye's distance from the centre times the cosine of the ray to the zenith. (The altitude difference is exact:
-            // the sphere's equation written from it keeps float precision at a planet's radius.)
-            float InSphere(float b,float alt,float h,float R,float len)
-            {
-                float q=(alt-h)*(2*R+alt+h);
-                float disc=b*b-q;
-                if(disc<=0) return 0;
-                float s=sqrt(disc);
-                return max(min(-b+s,len)-max(-b-s,0),0);
-            }
-            float InLayers(float b,float alt,float R,float len)
-            {
-                float sum=0;
-                [unroll] for(int k=0;k<4;k++)
-                    if(_VefxCloudHi[k]>_VefxCloudLo[k]) sum+=max(InSphere(b,alt,_VefxCloudHi[k],R,len)-InSphere(b,alt,_VefxCloudLo[k],R,len),0);
-                return sum;
-            }
+            float4x4 _VefxFrustum; float _VefxFrontFallback;
+            #include "CloudHide.cginc"
             // How much of the volume still shows through EVE's clouds in front of it (1: none in front).
             float CloudThrough(float2 uv)
             {
-                // (the thin fringe has no front of its own: the nearest of its neighbours' is taken, or it showed as an outline)
+                // The thin fringe has no front of its own: the nearest of its neighbours' is taken (two rings, 2 and 6
+                // texels out), else the nearest volume's distance. (Taken as nothing in front, the glowing fringe of a
+                // cloud behind EVE's showed through them as an outline.)
                 float4 f=tex2D(_VefxLowResFront,uv);
-                float2 o=_VefxLowResFront_TexelSize.xy*2;
-                float4 g=tex2D(_VefxLowResFront,uv+o); if(g.a>f.a) f=g;
-                g=tex2D(_VefxLowResFront,uv-o); if(g.a>f.a) f=g;
-                g=tex2D(_VefxLowResFront,uv+float2(o.x,-o.y)); if(g.a>f.a) f=g;
-                g=tex2D(_VefxLowResFront,uv+float2(-o.x,o.y)); if(g.a>f.a) f=g;
-                if(f.a<0.05) return 1;
-                float through=saturate(tex2Dlod(scattererReconstructedCloud,float4(uv,0,0)).a);
-                if(through>0.995) return 1;
+                [unroll] for(int r=1;r<=2;r++)
+                {
+                    float2 o=_VefxLowResFront_TexelSize.xy*(r==1?2:6);
+                    float4 g=tex2D(_VefxLowResFront,uv+o); if(g.a>f.a) f=g;
+                    g=tex2D(_VefxLowResFront,uv-o); if(g.a>f.a) f=g;
+                    g=tex2D(_VefxLowResFront,uv+float2(o.x,-o.y)); if(g.a>f.a) f=g;
+                    g=tex2D(_VefxLowResFront,uv+float2(-o.x,o.y)); if(g.a>f.a) f=g;
+                    g=tex2D(_VefxLowResFront,uv+float2(o.x,0)); if(g.a>f.a) f=g;
+                    g=tex2D(_VefxLowResFront,uv-float2(o.x,0)); if(g.a>f.a) f=g;
+                    g=tex2D(_VefxLowResFront,uv+float2(0,o.y)); if(g.a>f.a) f=g;
+                    g=tex2D(_VefxLowResFront,uv-float2(0,o.y)); if(g.a>f.a) f=g;
+                }
                 float3 ray=lerp(lerp(_VefxFrustum[0].xyz,_VefxFrustum[3].xyz,uv.x),lerp(_VefxFrustum[1].xyz,_VefxFrustum[2].xyz,uv.x),uv.y);
                 float k=max(length(ray),1e-4);
-                float front=clamp(f.r/f.a,0,2e6)*k;
-                // (the sky's depth is the far plane: kept finite)
-                float scene=max(min(LinearEyeDepth(SAMPLE_DEPTH_TEXTURE_LOD(_CameraDepthTexture,float4(uv,0,0))),2e6)*k,front);
-                float R=_VefxPlanetRadius.x, alt=_VefxEyeUp.w;
-                float b=(R+alt)*dot(_VefxEyeUp.xyz,ray/k);
-                float total=InLayers(b,alt,R,scene);
-                if(total<1) return 1;
-                float share=saturate(InLayers(b,alt,R,front)/total);
-                return exp2(share*log2(max(through,1e-3)));
+                float front=f.a>=0.05?clamp(f.r/f.a,0,2e6)*k:_VefxFrontFallback;
+                return VefxCloudSeen(uv,ray/k,k,front);
             }
             float4 Volumes(v2f_img i);
             float4 frag(v2f_img i):SV_Target

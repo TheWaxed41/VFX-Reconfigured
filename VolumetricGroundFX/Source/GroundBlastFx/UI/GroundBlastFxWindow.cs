@@ -126,7 +126,7 @@ namespace GroundBlastFx.UI
 
             // La langue suit celle du jeu (réglages de KSP) : pas de choix ici (1.9.2, demande de l'auteur).
 
-            if (changed) GeSettings.NotifyChanged();
+            if (changed) GeSettings.ApplyChanged();   // VFX Reconfigured: saved once the mouse is let go (GroundBlastFxAddon.Update)
             GUI.DragWindow();
         }
     }

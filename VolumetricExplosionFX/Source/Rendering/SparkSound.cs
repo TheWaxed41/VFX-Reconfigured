@@ -12,7 +12,7 @@ namespace VolumetricExplosionFX.Rendering
         const int Rate=44100;
         static AudioClip hiss, pop;
         readonly AudioSource loop, shots;
-        SparkSpec spec; int jetsHeard; float pitch;
+        SparkSpec spec; int jetsHeard; float pitch; float lastAge=-1; int stillFrames;
         internal SparkSound(Transform root)
         {
             Make();
@@ -30,7 +30,7 @@ namespace VolumetricExplosionFX.Rendering
         static float ShipVolume { get { try { return Mathf.Clamp01(GameSettings.SHIP_VOLUME); } catch(Exception) { return 1; } } }
         internal void Begin(FxPlan plan,uint seed)
         {
-            spec=plan!=null?plan.Sparks:null; jetsHeard=0;
+            spec=plan!=null?plan.Sparks:null; jetsHeard=0; lastAge=-1; stillFrames=0;
             var rnd=new SplitRandom(seed^0x534E44u);
             // (lithium sizzles lower than a battery's sharp hiss)
             pitch=(float)((plan!=null&&plan.Exotic==ExoticKind.Lithium?0.75:1.0)*(0.9+0.25*rnd.Next()));
@@ -39,7 +39,10 @@ namespace VolumetricExplosionFX.Rendering
         internal void Tick(float age)
         {
             if(spec==null||hiss==null) return;
-            bool paused=FlightDriver.Pause;
+            // VFX Reconfigured: silent while the explosion's clock stands still too (photo mode's freeze, another mod's
+            // time zone): the hiss looped on over the frozen jets. (Two still frames in a row: one can be a repeated tick.)
+            stillFrames=age>lastAge?0:stillFrames+1; lastAge=age;
+            bool paused=FlightDriver.Pause||stillFrames>=2;
             float level=(float)Exotic.SparkLevel(spec,age);
             if(level<=0.001f||paused) { if(loop.isPlaying) loop.Stop(); }
             else

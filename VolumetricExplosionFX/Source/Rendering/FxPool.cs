@@ -65,7 +65,8 @@ namespace VolumetricExplosionFX.Rendering
         // Video memory saver: chosen in the settings, automatic on cards with little memory, or forced by a failed image.
         internal static int VideoMemory { get { return SystemInfo.graphicsMemorySize; } }
         static readonly int EveCloudImageId=Shader.PropertyToID("scattererReconstructedCloud");
-        bool eveImageLogged;
+        static readonly int EveCloudDistanceId=Shader.PropertyToID("historyDistance");   // VFX Reconfigured 0.11.2: EVE's clouds' distance (CloudHide.cginc)
+        bool eveImageLogged, eveDistanceLogged;
         internal bool SavesMemory { get { return FxSettings.SavesMemory(settings.LowMemory,VideoMemory)||(lowRes!=null&&lowRes.Failures>0); } }
         readonly PlumeOverlays plumes=new PlumeOverlays();   // engine flames drawn again over the clouds in front of them
         void OnPreCull(Camera cam)
@@ -93,6 +94,9 @@ namespace VolumetricExplosionFX.Rendering
                 bool eveImage=CloudLayers.Known&&Shader.GetGlobalTexture(EveCloudImageId)!=null;
                 if(CloudLayers.Known&&eveImage!=eveImageLogged) { eveImageLogged=eveImage; Debug.Log("[VFXR] EVE's cloud image (scattererReconstructedCloud) "+(eveImage?"found: explosions behind clouds are hidden by them":"not published (no raymarched clouds drawn yet): explosions are drawn over the clouds")); }
                 lowRes.CloudOcclusion=eveImage&&body!=null&&settings.Volumetric;
+                bool eveDistance=eveImage&&Shader.GetGlobalTexture(EveCloudDistanceId)!=null;
+                if(eveImage&&eveDistance!=eveDistanceLogged) { eveDistanceLogged=eveDistance; Debug.Log("[VFXR] EVE's cloud distance (historyDistance) "+(eveDistance?"found: explosions in front of the clouds show fully":"not published: the cloud layers' heights are used instead (rougher)")); }
+                lowRes.CloudDistance=eveDistance;
                 if(lowRes.CloudOcclusion)
                 {
                     Vector3d up=(Vector3d)cam.transform.position-body.position; double r=up.magnitude;

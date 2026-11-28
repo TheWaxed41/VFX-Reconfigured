@@ -27,19 +27,25 @@ Shader "VolumetricExplosionFX/ExoticGlow"
             #include "UnityCG.cginc"
             UNITY_DECLARE_DEPTH_TEXTURE(_CameraDepthTexture);
             float4 _ExGlow, _ExEdge, _ExCore;
-            struct v2f { float4 pos:SV_POSITION; float2 local:TEXCOORD0; float4 screen:TEXCOORD1; float2 eye:TEXCOORD2; };
+            #include "CloudHide.cginc"
+            // (VFX Reconfigured 0.11.2: view, front: hidden by EVE's clouds in front of it, CloudHide.cginc; the antimatter
+            // glow showed through them round the hidden cloud.)
+            struct v2f { float4 pos:SV_POSITION; float2 local:TEXCOORD0; float4 screen:TEXCOORD1; float2 eye:TEXCOORD2;
+                float3 view:TEXCOORD3; float front:TEXCOORD4; };
             v2f vert(float4 vertex:POSITION)
             {
                 v2f o;
                 float3 centre=mul(unity_ObjectToWorld,float4(0,0,0,1)).xyz;
                 float3 view=mul(UNITY_MATRIX_V,float4(centre,1)).xyz;
                 float dist=max(-view.z,0.5);
+                o.front=length(view);
                 // (never wider than the view allows: inside the glow the quad would reach behind the eye)
                 float size=min(_ExGlow.x,0.95*dist);
                 view.xy+=vertex.xy*size;
                 o.pos=mul(UNITY_MATRIX_P,float4(view,1));
                 o.local=vertex.xy*size;
                 o.screen=ComputeScreenPos(o.pos);
+                o.view=view;
                 o.eye=float2(dist,size/max(_ExGlow.x,1e-3));
                 return o;
             }
@@ -57,6 +63,7 @@ Shader "VolumetricExplosionFX/ExoticGlow"
                 float sc=max(sigma*_ExGlow.z,1e-3);
                 float core=exp(-b2/(sc*sc));
                 float3 c=(_ExEdge.rgb*glow+_ExCore.rgb*core*2)*_ExGlow.y*column;
+                c*=VefxCloudSeenAt(i.screen.xy/i.screen.w,i.view,i.front);
                 return float4(max(c,0),0);
             }
             ENDCG
