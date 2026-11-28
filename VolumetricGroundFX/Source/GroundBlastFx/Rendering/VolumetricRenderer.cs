@@ -88,6 +88,7 @@ namespace GroundBlastFx.Rendering
                 light.type = LightType.Point;
                 light.shadows = LightShadows.None;
                 light.renderMode = LightRenderMode.ForcePixel;
+                light.cullingMask = ~((1 << 9) | (1 << 10));   // VFX Reconfigured 0.11.4: never on scaled space (the planet seen from far out)
                 light.enabled = false;
                 _lights[i] = light;
             }

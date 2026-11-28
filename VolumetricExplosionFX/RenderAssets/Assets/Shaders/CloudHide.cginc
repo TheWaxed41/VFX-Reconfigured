@@ -16,6 +16,7 @@
 sampler2D scattererReconstructedCloud, historyDistance;
 float _VefxCloudOcc, _VefxCloudDist;
 float4 _VefxCloudLo, _VefxCloudHi, _VefxEyeUp, _VefxPlanetRadius;
+float4 _VefxDeckLo, _VefxDeckHi;   // 0.11.4: the layers without ground-level fog and rain (CloudLayers.DeckLo/DeckHi)
 
 // Length of the ray [0, len] inside the sphere of altitude h (radius R + h); the eye at altitude alt, b = the eye's
 // distance from the centre times the cosine of the ray to the zenith. (The altitude difference is exact: the sphere's
@@ -35,6 +36,31 @@ float VefxInLayers(float b,float alt,float R,float len)
         if(_VefxCloudHi[k]>_VefxCloudLo[k]) sum+=max(VefxInSphere(b,alt,_VefxCloudHi[k],R,len)-VefxInSphere(b,alt,_VefxCloudLo[k],R,len),0);
     return sum;
 }
+// VFX Reconfigured 0.11.4: the distance along the ray where it first enters a cloud deck (0 with the eye inside one; 1e9
+// if it never does; -1 without decks). A deck is the shell between the spheres of its bottom and top: along the ray, the
+// stretch inside the top's sphere less the one inside the bottom's.
+float VefxDeckEntry(float b,float alt,float R)
+{
+    float entry=1e9; bool found=false;
+    [unroll] for(int k=0;k<4;k++)
+    {
+        if(_VefxDeckHi[k]<=_VefxDeckLo[k]) continue;
+        found=true;
+        float hq=(alt-_VefxDeckHi[k])*(2*R+alt+_VefxDeckHi[k]), hd=b*b-hq;
+        if(hd<=0) continue;
+        float hs=sqrt(hd), h0=-b-hs, h1=-b+hs;
+        if(h1<=0) continue;
+        float lq=(alt-_VefxDeckLo[k])*(2*R+alt+_VefxDeckLo[k]), ld=b*b-lq;
+        float e=max(h0,0);
+        if(ld>0)
+        {
+            float ls=sqrt(ld), l0=-b-ls, l1=-b+ls;
+            if(l1>0&&l0<=e) e=l1;   // (starting inside the bottom's sphere, below the deck: it begins where the ray leaves it)
+        }
+        if(e<h1) entry=min(entry,e);
+    }
+    return found?entry:-1;
+}
 // uv: the pixel on the screen; dir: its world ray (unit); k: the ray's length per metre of eye depth; front: the effect's
 // distance along the ray (m). 1: nothing in front.
 float VefxCloudSeen(float2 uv,float3 dir,float k,float front)
@@ -44,7 +70,18 @@ float VefxCloudSeen(float2 uv,float3 dir,float k,float front)
     if(through>0.995) return 1;
     float share;
     float D=_VefxCloudDist>0.5?tex2Dlod(historyDistance,float4(uv,0,0)).r*100:-1;
-    if(D>0) share=saturate((front-0.8*D)/(0.4*D+1));
+    if(D>0)
+    {
+        // 0.11.4: the cloud taken as spread evenly from where the ray enters the decks out to as far again past EVE's
+        // weighted distance. From inside a layer it begins at the eye: the explosion halfway out is half hidden (the
+        // soft step round the distance alone showed the part of an explosion inside the layer as if in clear air, the
+        // cloud being, on the whole, beyond it). In front of a deck the explosion still shows fully. Without decks, or
+        // with the cloud nearer than any deck (fog), the soft step round the distance.
+        float R=_VefxPlanetRadius.x, alt=_VefxEyeUp.w;
+        float entry=VefxDeckEntry((R+alt)*dot(_VefxEyeUp.xyz,dir),alt,R);
+        if(entry>=0&&entry<D) share=saturate((front-entry)/max(2*(D-entry),0.2*D+50));
+        else share=saturate((front-0.8*D)/(0.4*D+1));
+    }
     else
     {
         // (the sky's depth is the far plane: kept finite)

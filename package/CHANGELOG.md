@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.11.4
+- With the camera inside a cloud layer, the part of an explosion within the layer is hidden by the cloud between it and
+  the eye, as much as that cloud lets through. It showed as if in clear air: the cloud on that ray is, on the whole,
+  further away than the explosion. The cloud is now taken to begin where the ray enters a cloud deck (at the eye inside
+  one), from the layers' heights, with EVE's distance saying how far it reaches. Ground-level fog and rain do not count
+  as a deck, so an explosion in front of the clouds still shows fully.
+- Kerbin no longer glows all over when zoomed far out after an explosion. The explosion's light (and the engine
+  plumes' ground light) also lit the small model of the planet drawn from far away; they now light only the real
+  surface.
+- Shaders changed (CloudHide.cginc): rebuild with Unity (`tools/make.py`).
+
 ## 0.11.3
 - Thin clouds no longer hide an explosion behind them completely: how much shows depends on how much light the cloud lets
   through, as EVE does it. EVE blends its clouds in Scatterer's untonemapped light; the explosion was dimmed on the

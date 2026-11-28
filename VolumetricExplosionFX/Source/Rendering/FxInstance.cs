@@ -208,6 +208,10 @@ namespace VolumetricExplosionFX.Rendering
                 SmokeFire=volumes.SmokeFire, SmokeCloud=volumes.SmokeCloud, TrailSmoke=volumes.TrailMaterial, TrailGlow=volumes.TrailGlow, Flame=volumes.Flame },settings);
             var lightObject=new GameObject("core light"); lightObject.layer=EffectLayer.Value; lightObject.transform.SetParent(Root.transform,false);
             flash=lightObject.AddComponent<Light>(); flash.type=LightType.Point; flash.shadows=LightShadows.None; flash.enabled=false;
+            // VFX Reconfigured 0.11.4: not on scaled space (layers 9 atmosphere, 10 scaled scenery). Seen from far out, the
+            // planet is a model 6000 times smaller drawn round the same place, and the light's kilometres of range lit all
+            // of it: Kerbin's whole face glowed after a big explosion.
+            flash.cullingMask=~((1<<9)|(1<<10));
             if(volumes.Material!=null) volume=new HeroVolume(Root.transform,volumes);
             exotic=new ExoticFx(Root.transform,volumes);
             sound=new SparkSound(Root.transform);

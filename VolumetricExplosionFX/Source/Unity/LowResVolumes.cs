@@ -31,6 +31,9 @@ namespace VolumetricExplosionFX.Rendering
         // pass, every frame: the glare, the exotic glow and the core flare (drawn in it) are hidden by the clouds as well.
         static readonly int CloudDistId=Shader.PropertyToID("_VefxCloudDist"), FrontFallbackId=Shader.PropertyToID("_VefxFrontFallback");
         internal bool CloudDistance;   // EVE publishes its clouds' distance
+        // VFX Reconfigured 0.11.4: the layers without the ground-level fog and rain (CloudLayers.DeckLo/DeckHi)
+        static readonly int DeckLoId=Shader.PropertyToID("_VefxDeckLo"), DeckHiId=Shader.PropertyToID("_VefxDeckHi");
+        internal Vector4 DeckLo, DeckHi;
         static readonly int CloudOccId=Shader.PropertyToID("_VefxCloudOcc"), CloudLoId=Shader.PropertyToID("_VefxCloudLo"), CloudHiId=Shader.PropertyToID("_VefxCloudHi"),
             EyeUpId=Shader.PropertyToID("_VefxEyeUp"), PlanetRadiusId=Shader.PropertyToID("_VefxPlanetRadius"), FrustumId=Shader.PropertyToID("_VefxFrustum");
         internal bool CloudOcclusion; internal Vector4 CloudLo, CloudHi, EyeUp;   // layers' bottoms and tops (m); EyeUp: up at the eye (xyz), the eye's altitude (w, m)
@@ -170,6 +173,7 @@ namespace VolumetricExplosionFX.Rendering
                 {
                     current.SetGlobalFloat(CloudDistId,CloudDistance?1:0);
                     current.SetGlobalVector(CloudLoId,CloudLo); current.SetGlobalVector(CloudHiId,CloudHi);
+                    current.SetGlobalVector(DeckLoId,DeckLo); current.SetGlobalVector(DeckHiId,DeckHi);
                     current.SetGlobalVector(EyeUpId,EyeUp); current.SetGlobalVector(PlanetRadiusId,new Vector4(PlanetRadius,0,0,0));
                     current.SetGlobalMatrix(FrustumId,frustum);
                     // (for the fringe with no front of its own: the nearest volume's centre)

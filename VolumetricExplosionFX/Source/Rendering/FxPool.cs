@@ -101,7 +101,7 @@ namespace VolumetricExplosionFX.Rendering
                 {
                     Vector3d up=(Vector3d)cam.transform.position-body.position; double r=up.magnitude;
                     up=r>0?up/r:Vector3d.up;
-                    lowRes.CloudLo=CloudLayers.Lo; lowRes.CloudHi=CloudLayers.Hi;
+                    lowRes.CloudLo=CloudLayers.Lo; lowRes.CloudHi=CloudLayers.Hi; lowRes.DeckLo=CloudLayers.DeckLo; lowRes.DeckHi=CloudLayers.DeckHi;
                     lowRes.EyeUp=new Vector4((float)up.x,(float)up.y,(float)up.z,(float)(r-body.Radius)); lowRes.PlanetRadius=(float)body.Radius;
                 }
                 int divisor=saver?Math.Max(settings.VolumeDivisor,2):settings.VolumeDivisor;

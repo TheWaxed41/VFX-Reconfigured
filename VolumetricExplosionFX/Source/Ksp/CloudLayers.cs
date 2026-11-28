@@ -16,6 +16,10 @@ namespace VolumetricExplosionFX.Ksp
         // Up to four layers (altitudes, m; overlapping layers merged): bottoms in Lo, tops in Hi, unused ones 0-0.
         internal static Vector4 Lo { get; private set; }
         internal static Vector4 Hi { get; private set; }
+        // VFX Reconfigured 0.11.4: the same without the ground-level layers (fog, rain: bottom under 500 m): the cloud decks.
+        // CloudHide.cginc takes where a ray enters them as where its cloud begins (0 with the eye inside one).
+        internal static Vector4 DeckLo { get; private set; }
+        internal static Vector4 DeckHi { get; private set; }
         static Type cloudsObject; static FieldInfo bodyField, layerField; static PropertyInfo inner, outer, planet;
         static bool searched, failed; static float nextScan; static string scannedBody, logged;
         internal static void Refresh(CelestialBody body)
@@ -42,24 +46,15 @@ namespace VolumetricExplosionFX.Ksp
                     if(r>0&&b>a&&b-a<=20000&&b<=30000) layers.Add(new Vector2(a,b)); else skipped++;
                     all+=(all.Length>0?", ":"")+a.ToString("0")+"-"+b.ToString("0")+" m";
                 }
-                // Overlapping layers are one (their length would count twice); then the closest are merged down to four.
-                layers.Sort((x,y)=>x.x.CompareTo(y.x));
-                var merged=new System.Collections.Generic.List<Vector2>();
-                foreach(Vector2 l in layers)
-                {
-                    if(merged.Count>0&&l.x<=merged[merged.Count-1].y) merged[merged.Count-1]=new Vector2(merged[merged.Count-1].x,Mathf.Max(merged[merged.Count-1].y,l.y));
-                    else merged.Add(l);
-                }
-                while(merged.Count>Max)
-                {
-                    int k=0; float gap=float.MaxValue;
-                    for(int i=0;i+1<merged.Count;i++) if(merged[i+1].x-merged[i].y<gap) { gap=merged[i+1].x-merged[i].y; k=i; }
-                    merged[k]=new Vector2(merged[k].x,Mathf.Max(merged[k].y,merged[k+1].y)); merged.RemoveAt(k+1);
-                }
+                var merged=Merge(layers);
                 Known=merged.Count>0;
                 Vector4 lo=Vector4.zero, hi=Vector4.zero; string text="";
                 for(int i=0;i<merged.Count;i++) { lo[i]=merged[i].x; hi[i]=merged[i].y; text+=(i>0?", ":"")+merged[i].x.ToString("0")+"-"+merged[i].y.ToString("0")+" m"; }
                 Lo=lo; Hi=hi;
+                var decks=Merge(layers.FindAll(l=>l.x>=500));
+                Vector4 dlo=Vector4.zero, dhi=Vector4.zero;
+                for(int i=0;i<decks.Count;i++) { dlo[i]=decks[i].x; dhi[i]=decks[i].y; }
+                DeckLo=dlo; DeckHi=dhi;
                 text=Known?body.bodyName+" "+text:objects.Length>0&&skipped>0?body.bodyName+" none used":body.bodyName+" none found ("+objects.Length+" EVE cloud object(s) in the scene)";
                 if(skipped>0) text+=" ("+skipped+" very tall layer(s) not used)";
                 text+="; every layer: "+(all.Length>0?all:"none");
@@ -70,6 +65,25 @@ namespace VolumetricExplosionFX.Ksp
                 failed=true; Known=false;
                 Debug.LogWarning("[VEFX] Cloud layers unreadable ("+ex.GetType().Name+"): explosions are drawn over the clouds");
             }
+        }
+        // Overlapping layers are one (their length would count twice); then the closest are merged down to four.
+        static System.Collections.Generic.List<Vector2> Merge(System.Collections.Generic.List<Vector2> layers)
+        {
+            layers=new System.Collections.Generic.List<Vector2>(layers);
+            layers.Sort((x,y)=>x.x.CompareTo(y.x));
+            var merged=new System.Collections.Generic.List<Vector2>();
+            foreach(Vector2 l in layers)
+            {
+                if(merged.Count>0&&l.x<=merged[merged.Count-1].y) merged[merged.Count-1]=new Vector2(merged[merged.Count-1].x,Mathf.Max(merged[merged.Count-1].y,l.y));
+                else merged.Add(l);
+            }
+            while(merged.Count>Max)
+            {
+                int k=0; float gap=float.MaxValue;
+                for(int i=0;i+1<merged.Count;i++) if(merged[i+1].x-merged[i].y<gap) { gap=merged[i+1].x-merged[i].y; k=i; }
+                merged[k]=new Vector2(merged[k].x,Mathf.Max(merged[k].y,merged[k+1].y)); merged.RemoveAt(k+1);
+            }
+            return merged;
         }
         // VFX Reconfigured: when the clouds are drawn (EVE's composite material and its queue), logged once, with the render stack.
         static bool reportedDraw;

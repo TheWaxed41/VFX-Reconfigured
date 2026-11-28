@@ -221,7 +221,7 @@ public static class PreviewVolumes
             b.Deck.transform.position=new Vector3(0,deck,0);
             if(b.DeckImage==null) { b.DeckImage=b.Own(new Texture2D(1,1,TextureFormat.RGBAHalf,false)); b.DeckImage.SetPixel(0,0,new Color(0.8f,0.8f,0.8f,0.15f)); b.DeckImage.Apply(); }
             Shader.SetGlobalTexture("scattererReconstructedCloud",b.DeckImage);
-            b.LowRes.CloudOcclusion=true; b.LowRes.CloudLo=new Vector4(deck-150,0,0,0); b.LowRes.CloudHi=new Vector4(deck+150,0,0,0);
+            b.LowRes.CloudOcclusion=true; b.LowRes.CloudLo=new Vector4(deck-150,0,0,0); b.LowRes.CloudHi=new Vector4(deck+150,0,0,0); b.LowRes.DeckLo=b.LowRes.CloudLo; b.LowRes.DeckHi=b.LowRes.CloudHi;
             b.LowRes.EyeUp=new Vector4(0,1,0,b.Camera.transform.position.y); b.LowRes.PlanetRadius=6e5f;
         }
         b.LowRes.Begin(b.Camera,divisor);
