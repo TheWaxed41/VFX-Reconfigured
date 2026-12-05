@@ -72,14 +72,16 @@ float VefxCloudSeen(float2 uv,float3 dir,float k,float front)
     float D=_VefxCloudDist>0.5?tex2Dlod(historyDistance,float4(uv,0,0)).r*100:-1;
     if(D>0)
     {
-        // 0.11.4: the cloud taken as spread evenly from where the ray enters the decks out to as far again past EVE's
-        // weighted distance. From inside a layer it begins at the eye: the explosion halfway out is half hidden (the
-        // soft step round the distance alone showed the part of an explosion inside the layer as if in clear air, the
-        // cloud being, on the whole, beyond it). In front of a deck the explosion still shows fully. Without decks, or
-        // with the cloud nearer than any deck (fog), the soft step round the distance.
+        // 0.11.4: with the eye inside a cloud deck the cloud is taken as spread evenly from the eye out to as far again
+        // past EVE's weighted distance: the explosion halfway out is half hidden (the soft step round the distance alone
+        // showed the part of an explosion inside the layer as if in clear air, the cloud being, on the whole, beyond it).
+        // 0.11.5: only then. Looking into a deck from outside, the spread began where the ray enters the deck's altitudes,
+        // and a mushroom cap in clear air at those heights, with scattered clouds far behind it, was taken as half inside
+        // cloud: its opacity was cut and the clouds behind it showed through. There the cloud is where EVE says (the soft
+        // step round its distance), as without decks or with the cloud nearer than any deck (fog).
         float R=_VefxPlanetRadius.x, alt=_VefxEyeUp.w;
         float entry=VefxDeckEntry((R+alt)*dot(_VefxEyeUp.xyz,dir),alt,R);
-        if(entry>=0&&entry<D) share=saturate((front-entry)/max(2*(D-entry),0.2*D+50));
+        if(entry==0) share=saturate(front/max(2*D,50));
         else share=saturate((front-0.8*D)/(0.4*D+1));
     }
     else

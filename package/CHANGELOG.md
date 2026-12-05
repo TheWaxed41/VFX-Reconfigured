@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.5
+- Clouds behind an explosion no longer show through it. 0.11.4 took the cloud on a ray as spread evenly from where
+  the ray enters the cloud layers' altitudes; a mushroom cap in clear air at those heights, with scattered clouds far
+  behind it, was taken as partly inside cloud, its opacity was cut and the clouds behind showed through. That spread is
+  now used only with the camera inside a cloud layer; otherwise the cloud is where EVE's distance puts it (as in 0.11.3).
+- Shaders changed (CloudHide.cginc): rebuild with Unity (`tools/make.py`).
+
 ## 0.11.4
 - With the camera inside a cloud layer, the part of an explosion within the layer is hidden by the cloud between it and
   the eye, as much as that cloud lets through. It showed as if in clear air: the cloud on that ray is, on the whole,

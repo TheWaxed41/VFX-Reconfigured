@@ -7,6 +7,6 @@ using System.Reflection;
 [assembly: AssemblyCompany("VFX Reconfigured contributors; based on VEFX and VGFX by Warnix")]
 [assembly: AssemblyCopyright("MIT")]
 [assembly: AssemblyVersion("0.11.0.0")]
-[assembly: AssemblyFileVersion("0.11.4.0")]
-[assembly: AssemblyInformationalVersion("0.11.4")]
+[assembly: AssemblyFileVersion("0.11.5.0")]
+[assembly: AssemblyInformationalVersion("0.11.5")]
 [assembly: KSPAssembly("VolumetricFXReconfigured", 0, 11)]
