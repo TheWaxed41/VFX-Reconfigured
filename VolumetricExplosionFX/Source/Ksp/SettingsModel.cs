@@ -67,6 +67,12 @@ namespace VolumetricExplosionFX.Rendering
             if(!string.IsNullOrEmpty(h.Conflict))
                 blast.Rows.Add(new UiRow { Kind=UiRowKind.Info, Label=L("VfxrConflict","Another explosion mod is installed"),
                     Text=()=>text.Format("VfxrConflictText","{0} also replaces explosions, so each one is drawn twice. Keep only one.",h.Conflict) });
+            // VFX Reconfigured 0.12: alongside Ishiaki's Volumetric Explosions (VFXReconfigured.Compat).
+            if(VFXReconfigured.Compat.VolumetricExplosionsInstalled)
+                blast.Rows.Add(new UiRow { Kind=UiRowKind.Info, Label=L("VfxrAlongside","Volumetric Explosions is installed"),
+                    Text=()=>VFXReconfigured.Compat.VolumetricExplosions
+                        ?text.Get("VfxrAlongsideText","It draws the explosions. VFX Reconfigured adds only what it lacks: Graviolium's lens, antimatter's glow, sparks of batteries and lithium, flashes of salt water and pulse units.")
+                        :text.Get("VfxrAlongsideOffText","It is switched off in its own settings: VFX Reconfigured draws the explosions.") });
             Toggle(blast,L("VfxrEnabled","Explosion effects"),L("VfxrEnabledHint","Off: KSP's own explosions."),()=>s.Enabled,v=>s.Enabled=v);
             Toggle(blast,L("VfxrReplace","Hide KSP's explosions"),L("VfxrReplaceHint","Their sound is kept."),()=>s.ReplaceStockVisuals,v=>s.ReplaceStockVisuals=v);
             Toggle(blast,L("VfxrExotic","Exotic fuel explosions"),L("VfxrExoticHint","Antimatter, Graviolium, lithium, nuclear salt water and fission pulse units, when installed."),

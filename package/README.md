@@ -1,4 +1,4 @@
-# Volumetric FX Reconfigured 0.11.5
+# Volumetric FX Reconfigured 0.12.0
 
 Volumetric explosions, fire, smoke and wreckage, and volumetric engine dust and steam, for Kerbal Space Program
 1.12.5, in one mod. Based on **Volumetric Explosion FX** 1.1.1 and **Volumetric Ground FX** 1.1.0 by Warnix (both MIT),
@@ -47,6 +47,16 @@ Windows (DirectX 11). One toolbar button opens the settings, in flight and at th
 **Engine dust**
 - The big billowing launch plumes only appear on launch pads (not a plane on the runway).
 - Jet engines raise fainter, more transparent dust instead of rocket plumes.
+
+**With Volumetric Explosions and Rocket Smoke** (Ishiaki's mods, optional)
+- With [Volumetric Explosions](https://github.com/IshiakiZ/ksp-volumetric-explosions) installed and switched on, it
+  draws the explosions (and, with its BD Armory option, BD Armory's explosions and nukes), and this mod draws none of its
+  own nor hides any. It adds only what that mod has no picture of: Graviolium's flash and lens, antimatter's glow, a
+  battery's arcs and venting sparks, lithium's droplets and glare, salt water's and pulse units' flashes (with their
+  sound), and Far Future Weaponry's antimatter glow. A full antimatter tank or a magazine of pulse units goes off as its
+  nuclear explosion. `Configs/VolumetricExplosions.cfg` tells it what antimatter, lithium and salt water burn as.
+- With [Rocket Smoke](https://github.com/IshiakiZ/ksp-rocket-smoke) too, the launch pad's cloud and steam are its own;
+  this mod's engine dust stays everywhere else.
 
 **Settings** (toolbar button), three tabs:
 - *Performance*: limits (explosions, volumes, particles, lights, debris, fragments, ground effect sources), rendering

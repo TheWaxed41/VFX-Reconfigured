@@ -333,6 +333,10 @@ namespace VolumetricExplosionFX.Rendering
             bool reentry=Reentry.Applies(plan,surface,plan.ImpactSpeed);
             LookKind=settings.Looks.Choose(LookProfile.Select(plan,surface,reentry,cluster.Members));
             plan.Look=settings.Looks.For(LookKind);
+            // VFX Reconfigured 0.12: an extras-only plan (another mod draws the blast): the glows keep the size of the
+            // fireball they belong to, and nothing of a warhead's own (a nuclear cloud's light, shadow, ground dust) is drawn.
+            double extrasBall=plan.Extras?VolumeEvolution.FireballRadius(plan):0;
+            if(plan.Extras) { plan.Warhead=WarheadKind.None; plan.WarheadTnt=0; }
             Chemistry.Apply(plan);
             Color soil;
             if(ground&&settings.Ground&&SnapshotReader.GroundColour(anchor,frame*Vector3.up,20,out soil)) Chemistry.GroundDust(plan,soil.r,soil.g,soil.b);
@@ -351,7 +355,7 @@ namespace VolumetricExplosionFX.Rendering
             double gasTime=Reentry.GasTime(air,layout.RadiusMeters);
             gasRate=double.IsInfinity(gasTime)?0:1/gasTime;
             Stage(0);
-            residue=settings.Residue&&settings.Explosions&&(ground||water)?Residue.Plan(plan,ground,water,settings.ResidueSeconds):default(ResiduePlan);
+            residue=!plan.Extras&&settings.Residue&&settings.Explosions&&(ground||water)?Residue.Plan(plan,ground,water,settings.ResidueSeconds):default(ResiduePlan);
             if(poolFire==null) residue.FireSeconds=0;
             if(residue.Patchy>0&&residue.HasFire)
             {
@@ -369,7 +373,7 @@ namespace VolumetricExplosionFX.Rendering
             // A water impact's splash as a volume, on the sea under the blast (the part died a little above or
             // below it).
             float seaLevel=body!=null&&body.ocean?(float)Numbers.Clamp(-surfaceAltitude,-40,40):0;
-            bool splash3d=splashVolume!=null&&water&&settings.Volumetric&&
+            bool splash3d=!plan.Extras&&splashVolume!=null&&water&&settings.Volumetric&&
                 splashVolume.Begin(plan,true,(float)s.Environment.Gravity,localVelocity,wind,seed,seaLevel,body);
             if(!splash3d&&splashVolume!=null) splashVolume.Clear();
             if(residue.HasFire)
@@ -383,13 +387,13 @@ namespace VolumetricExplosionFX.Rendering
             scorchSeed=(uint)cluster.Id*2891336453u^s.PersistentId^salt;
             boltRandom=new SplitRandom(scorchSeed^0xB0175u); nextBolt=0;
             popNext=0;
-            popCount=(ground||water)&&settings.Explosions?Aftermath.Pops(plan,scorchSeed,Math.Max(residue.FireRadius,0.5*layout.RadiusMeters),pops):0;
+            popCount=!plan.Extras&&(ground||water)&&settings.Explosions?Aftermath.Pops(plan,scorchSeed,Math.Max(residue.FireRadius,0.5*layout.RadiusMeters),pops):0;
             Array.Sort(pops,0,popCount,PopOrder);
             Vec4 markLook=Residue.ScorchLook(plan,localVelocity.x,localVelocity.y,localVelocity.z);
             scorchLook=new Vector4((float)markLook.X,(float)markLook.Y,(float)markLook.Z,(float)markLook.W);
-            hasScorch=scorch!=null&&residue.ScorchRadius>0&&BuildScorch((float)residue.ScorchRadius);
+            hasScorch=!plan.Extras&&scorch!=null&&residue.ScorchRadius>0&&BuildScorch((float)residue.ScorchRadius);
             Stage(4);
-            groundFireEnd=!residue.HasFire&&ground&&settings.Explosions&&plan.FireFraction>0.05&&air>0.1&&plan.Warhead!=WarheadKind.Nuke?0.4f+2.5f+3*(float)plan.FireFraction:0;
+            groundFireEnd=!plan.Extras&&!residue.HasFire&&ground&&settings.Explosions&&plan.FireFraction>0.05&&air>0.1&&plan.Warhead!=WarheadKind.Nuke?0.4f+2.5f+3*(float)plan.FireFraction:0;
             if(volume!=null) { volume.Begin(allowVolume,allowDistortion,(int)((uint)cluster.Id^salt)&0x7fffffff,settings.VolumeSteps,ground,water,body,layout); volume.Tick(plan,0,settings,0,1); }
             dome=volume!=null&&volume.Reserved;
             Stage(2);
@@ -425,8 +429,8 @@ namespace VolumetricExplosionFX.Rendering
             flash.range=Mathf.Clamp((float)Math.Max(layout.RadiusMeters*2.5,plan.Radius*5),10,120);
             // A nuclear flash lights the land for kilometres around.
             if(plan.Warhead==WarheadKind.Nuke&&plan.Look!=null&&plan.Look.Modern) flash.range=Mathf.Clamp((float)layout.RadiusMeters*10,800,12000);
-            flash.intensity=dome?(float)VolumeEvolution.LightIntensity(volume.State):3*(float)plan.FireFraction*lightScale;
-            exotic.Begin(plan,VolumeEvolution.FireballRadius(plan),air,s.PersistentId^(uint)plan.ExoticUnits);
+            flash.intensity=plan.Extras?0:dome?(float)VolumeEvolution.LightIntensity(volume.State):3*(float)plan.FireFraction*lightScale;
+            exotic.Begin(plan,plan.Extras?extrasBall:VolumeEvolution.FireballRadius(plan),air,s.PersistentId^(uint)plan.ExoticUnits);
             sound.Begin(plan,s.PersistentId);
             if(exotic.Active) lit=light&&settings.Lighting;   // (Graviolium's flash has no fire of its own)
             LightWanted=lit?flash.intensity:0;
@@ -657,7 +661,7 @@ namespace VolumetricExplosionFX.Rendering
                 flash.range=residue.HasFire?Mathf.Max(domeRadius,(float)residue.FireRadius*8):domeRadius;
                 flash.transform.localPosition=Vector3.up*(residue.HasFire?(float)residue.FlameHeight*0.35f:1);
             }
-            else want=(float)ExplosionLight.FallbackFlash(plan.FireFraction,age)*lightScale;
+            else want=plan.Extras?0:(float)ExplosionLight.FallbackFlash(plan.FireFraction,age)*lightScale;   // (extras: the other mod lights its own fire)
             // By day a fireball tints the sunlit ground around it only a little (it lit it up like a lamp); at night fully.
             if(plan.Look!=null&&plan.Look.Modern&&plan.Warhead!=WarheadKind.Nuke) want*=1-0.4f*FxPool.Daylight;   // (a nuclear flash outshines the sun)
             exotic.Tick(age);

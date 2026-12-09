@@ -41,6 +41,11 @@ namespace VolumetricExplosionFX.Core
         public double SmokeScale=1; public bool PinkFlash;
         // VFX Reconfigured: a stream of sparks, flames and smoke after the blast (battery venting, burning lithium).
         public SparkSpec Sparks;
+        // VFX Reconfigured 0.12: only what another explosion mod has no picture of (Volumetric Explosions draws the blast
+        // itself: see VFXReconfigured.Compat): the exotic glows and lens, the sparks and their sound. No fireball volume,
+        // flame or smoke sprites, debris, residue, scorch, shock front or shadow; and no nuclear behaviour of its own
+        // (FxInstance.Begin sizes the glows by the fireball, then drops the warhead).
+        public bool Extras;
     }
     public static class VisualEnergy
     {

@@ -1119,7 +1119,8 @@ class Program
                 Check(chemOre.OreKg==6000&&Chemistry.OreDust(chemOre)>0.9&&chemOreState.Dust>=chemClassic.Dust&&chemOreState.Dust>0.5&&chemOreState.DustR!=chemClassic.DustR&&new ResourceClassifier().Classify(Part(1.225,new[]{R("Ore",10)}))==PartKind.Structure,
                     "An ore tank bursts into rock dust in 1.1, without changing what the part is");
             }
-            Check(Conflicts.Find(new[]{"Assembly-CSharp","VolumetricExplosions"},null)=="Volumetric Explosions"&&Conflicts.Find(null,new[]{"volumetricexplosions"})!=null&&
+            // (VFX Reconfigured 0.12: Ishiaki's Volumetric Explosions is supported alongside, not a conflict: see VFXReconfigured.Compat)
+            Check(Conflicts.Find(new[]{"Assembly-CSharp","VolumetricExplosions"},null)==null&&Conflicts.Find(null,new[]{"volumetricexplosions"})==null&&
                 // VFX Reconfigured: our own assembly and folder are not a conflict; the two mods it replaces are.
                 Conflicts.Find(new[]{"VolumetricFXReconfigured","Assembly-CSharp"},new[]{"VolumetricFXReconfigured","Squad"})==null&&
                 Conflicts.Find(new[]{"VolumetricExplosionFX"},null)!=null&&Conflicts.Find(null,new[]{"Volumetric Ground FX"})!=null,"Another mod that replaces explosions is recognised, our own folder is not");

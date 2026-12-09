@@ -97,6 +97,9 @@ namespace VolumetricExplosionFX.Ksp
                         ScreenMessages.PostScreenMessage("VEFX: "+GameText.Current.Format("OtherMod","{0} is also installed: both replace the game's explosions, so every blast is drawn twice. Keep only one of them.",OtherExplosionMod),12f,ScreenMessageStyle.UPPER_CENTER);
                     }
                 }
+                if(Alongside) Debug.Log("[VEFX] Volumetric Explosions is running: it draws the explosions (and, with its BD Armory option, BD Armory's); "+
+                    "VFX Reconfigured draws only its extras (Graviolium's lens, antimatter's glow, batteries' and lithium's sparks, salt water's and pulse units' flashes) "+
+                    "and hands full antimatter tanks and pulse units to its nuclear explosion"+(VFXReconfigured.Compat.CanNuke?".":" (not available in this version of it)."));
                 Debug.Log("[VEFX] Supported shader selection: "+pool.ShaderSummary);
                 Debug.Log("[VEFX] Stock replacement: "+settings.ReplaceStockVisuals+" / "+stock.Status);
                 Debug.Log("[VEFX] Combat mods: "+combat.Status+(combat.Available?(combat.Hide?" (their explosion visuals replaced)":" (drawn alongside)"):""));
@@ -110,7 +113,7 @@ namespace VolumetricExplosionFX.Ksp
         {
             long start=hitchWatch.ElapsedTicks; hitchWatch.Start();
             willDieReports++; Capture(part,EventKind.Destruction,null);
-            if(pool!=null) { try { pool.PrepareDebris(part); } catch(Exception ex) { Fail(ex); } }
+            if(pool!=null&&!Alongside) { try { pool.PrepareDebris(part); } catch(Exception ex) { Fail(ex); } }
             callbackMs+=(hitchWatch.ElapsedTicks-start)*1000.0/System.Diagnostics.Stopwatch.Frequency; callbackCount++;
         }
         void OnCrash(EventReport report)
@@ -170,7 +173,8 @@ namespace VolumetricExplosionFX.Ksp
                 string look=VFXReconfigured.EffectsApi.LookOf(part);
                 // ("none" only when the warhead really went off: a bomb broken unarmed is ordinary wreckage)
                 if(look=="none"&&(combat==null||combat.WillDetonate(part)!=true)) { VFXReconfigured.EffectsApi.Forget(part); look=null; }
-                if(look!="none") pool.CaptureDebris(part,e,plan);
+                bool alongside=Alongside;
+                if(look!="none"&&!alongside) pool.CaptureDebris(part,e,plan);
                 Vector3 below;
                 if(e.Kind==EventKind.Destruction&&!s.Environment.Splashed&&settings.Ground&&
                     SnapshotReader.GroundBelow(SnapshotReader.Vector(s.Position),SnapshotReader.Vector(s.Environment.Up),
@@ -180,6 +184,7 @@ namespace VolumetricExplosionFX.Ksp
                     s=e.Part; plan=VisualEnergy.Calculate(e,classifier,settings); anchored++;
                 }
                 Vector3 where=SnapshotReader.Vector(s.Position);
+                if(alongside) { DieAlongside(part,e,plan,look,where); return; }
                 int owner;
                 // A bomb or missile destroyed as a part (it hit the ground unarmed, or was shot down) still carries its
                 // charge: it gets the warhead's explosion, spawned at once, whether or not the combat mod detonates it.
@@ -331,13 +336,14 @@ namespace VolumetricExplosionFX.Ksp
                     }
                 HideCollapseFx();
                 if(stackLogAt>0&&Time.unscaledTime>=stackLogAt) { stackLogAt=-1; try { Debug.Log(CameraRig.RenderStack()); } catch(Exception ex) { Fail(ex); } }
+                LayNukes();
                 int started=0;
                 while(started<pendingCharges.Count&&(started==0||System.Diagnostics.Stopwatch.GetTimestamp()-t0<=spawnBudget))
                 {
                     PendingCharge pc=pendingCharges[started++];
                     if(pc.Plan.Warhead==WarheadKind.Nuke&&pool.NuclearNear(pc.Where,(float)Warhead.SameNuke(VolumeEvolution.FireballRadius(pc.Plan)),10)) continue;
                     // No room for a full effect: still ours, as a large burst (the stock explosion stays hidden).
-                    try { if(!pool.Spawn(pc.Cluster,pc.Plan)) pool.Hit(pc.Where,pc.Up,pc.Burst,true,pc.Kind==EventKind.GroundImpact,pc.Kind==EventKind.WaterImpact); }
+                    try { if(!pool.Spawn(pc.Cluster,pc.Plan)&&!pc.Plan.Extras) pool.Hit(pc.Where,pc.Up,pc.Burst,true,pc.Kind==EventKind.GroundImpact,pc.Kind==EventKind.WaterImpact); }
                     catch(Exception ex) { Fail(ex); }
                 }
                 pendingCharges.RemoveRange(0,started);
@@ -449,6 +455,88 @@ namespace VolumetricExplosionFX.Ksp
             }
             catch(Exception ex) { Fail(ex); }
         }
+        // ---------------- VFX Reconfigured 0.12: alongside Volumetric Explosions ----------------
+        // Ishiaki's Volumetric Explosions (VFXReconfigured.Compat) draws every part's explosion itself, from what the part held
+        // (Configs/VolumetricExplosions.cfg tells it what the exotic resources burn as). VFX Reconfigured then draws no
+        // explosion, wreckage, residue, trail or collapse of its own, and hides nothing of the game's (those are its blasts):
+        // only what it has no picture of, as an extras-only effect (FxPlan.Extras): Graviolium's flash and lens, antimatter's
+        // ionised-air glow, a battery's arc and venting sparks, lithium's droplets and glare, salt water's criticality flashes,
+        // pulse units' chain of flashes. A full antimatter tank (1 kt and up, as drawn) and a magazine of pulse units go off as
+        // its nuclear explosion (Sources.Nuke), the size of the fireball its config alone would cap at 45 m.
+        bool Alongside { get { return VFXReconfigured.Compat.VolumetricExplosions; } }
+        struct VeNuke { public Vector3 Where; public Vector3d Velocity; public double Kilotons, At; public bool Laid; }
+        readonly List<VeNuke> veNukes=new List<VeNuke>();
+        int veNukesLaid, veNukesRefused;
+        void DieAlongside(Part part,DestructionEvent e,FxPlan plan,string look,Vector3 where)
+        {
+            PartSnapshot s=e.Part;
+            if(look!=null) VFXReconfigured.EffectsApi.PartDied(part,where);
+            ExoticInfo exotic=settings.ExoticFuels&&look!="none"?Exotic.Of(s):default(ExoticInfo);
+            WarheadInfo warhead;
+            switch(exotic.Kind)
+            {
+                case ExoticKind.Antimatter:
+                    warhead=Exotic.AntimatterWarhead(exotic.Units); Warhead.Apply(plan,warhead); Exotic.ApplyAntimatter(plan,exotic.Units);
+                    if(warhead.Kind==WarheadKind.Nuke) QueueNuke(where,warhead.TntKg/1e6,s);
+                    break;
+                case ExoticKind.PulseUnits:
+                    warhead=Exotic.PulseWarhead(exotic.Units); Warhead.Apply(plan,warhead); Exotic.ApplyPulseUnits(plan,exotic.Units);
+                    QueueNuke(where,warhead.TntKg/1e6,s);
+                    break;
+                case ExoticKind.SaltWater:
+                    Warhead.Apply(plan,Exotic.SaltWaterWarhead(exotic.MassKg)); Exotic.ApplySaltWater(plan,exotic.Units,exotic.MassKg);
+                    break;
+                case ExoticKind.Lithium:
+                    Warhead.Apply(plan,Exotic.LithiumWarhead(exotic.MassKg)); Exotic.ApplyLithium(plan,exotic.Units,exotic.MassKg);
+                    break;
+                case ExoticKind.Graviolium:
+                    if(plan.BurnableKg<1) Warhead.Apply(plan,Exotic.GravioliumWarhead(exotic.Units));
+                    Exotic.ApplyGraviolium(plan,exotic.Units);
+                    break;
+            }
+            confirmed++;
+            lastEvent=e.Kind+" | "+s.Name+" | drawn by Volumetric Explosions"+(exotic.Kind!=ExoticKind.None?" | "+exotic.Kind+" extras":plan.Sparks!=null?" | sparks":"");
+            if(log!=null) log.WriteLine(lastEvent);
+            // (a battery's sparks only from a battery: VisualEnergy gives them; anything else has no extras)
+            if(exotic.Kind==ExoticKind.None&&plan.Sparks==null) return;
+            if(exotic.Kind!=ExoticKind.None) exoticParts++;
+            plan.Extras=true;
+            warheadCount++;
+            pendingCharges.Add(new PendingCharge { Cluster=EventCluster.Single(0x40000000+(int)(warheadCount&0xFFFFFF),e,plan.VisualEnergyScore), Plan=plan, Where=where,
+                Up=SnapshotReader.Vector(s.Environment.Up), Burst=1, Kind=e.Kind });
+        }
+        // One nuclear explosion for the tanks of one craft going up together: a second within the first one's fireball in the
+        // same few seconds is the same explosion (they were two mushrooms side by side).
+        void QueueNuke(Vector3 where,double kilotons,PartSnapshot s)
+        {
+            double now=Time.time, ball=Numbers.Clamp(61*Math.Pow(Math.Max(kilotons,1e-3),0.4),30,3000);
+            for(int i=0;i<veNukes.Count;i++)
+                if(now-veNukes[i].At<10&&Vector3.Distance(veNukes[i].Where,where)<=ball) { absorbed++; return; }
+            veNukes.Add(new VeNuke { Where=where, Velocity=new Vector3d(s.InertialVelocity.X,s.InertialVelocity.Y,s.InertialVelocity.Z), Kilotons=kilotons, At=now });
+        }
+        // Laid from Update, not inside KSP's part callback.
+        void LayNukes()
+        {
+            double now=Time.time;
+            for(int i=veNukes.Count-1;i>=0;i--)
+            {
+                VeNuke n=veNukes[i];
+                // (not one waited out on the map view: seconds late it is somewhere else)
+                if(!n.Laid&&now-n.At<3)
+                {
+                    n.Laid=true; veNukes[i]=n;
+                    if(VFXReconfigured.Compat.Nuke(n.Where,(float)n.Kilotons,n.Velocity))
+                    {
+                        veNukesLaid++;
+                        Debug.Log("[VEFX] Nuclear explosion of "+n.Kilotons.ToString("0.##")+" kt handed to Volumetric Explosions.");
+                    }
+                    else if(veNukesRefused++<3)
+                        Debug.Log("[VEFX] Volumetric Explosions could not lay a nuclear explosion of "+n.Kilotons.ToString("0.##")+" kt here"+
+                            (VFXReconfigured.Compat.CanNuke?" (under water, or no air mod running)":" (its version has none)")+": its own blast of the part is drawn.");
+                }
+                if(now-n.At>=10) veNukes.RemoveAt(i);
+            }
+        }
         // A combat mod's explosion drawn by VEFX: an event at the blast point (on the ground when it is close to it), with the
         // warhead's look, spawned at once. Whenever VEFX does not draw it (out of range, no room...), the combat mod's own
         // explosion visuals are given back the same frame: every detonation shows, one way or the other.
@@ -476,6 +564,10 @@ namespace VolumetricExplosionFX.Ksp
                 // VFX Reconfigured: a weapon another mod tagged (EffectsApi.SetPartLook): "none" is drawn by that mod.
                 string look=VFXReconfigured.EffectsApi.LookNear(d.Position,d.Info.Kind==WarheadKind.Nuke?250f:40f);
                 if(look=="none") { outcome="drawn by another mod (EffectsApi look none)"; return true; }
+                // VFX Reconfigured 0.12: alongside Volumetric Explosions the blast is its own (or BDArmory's, as its settings say);
+                // the antimatter look adds only its glow.
+                bool alongside=Alongside;
+                if(alongside&&look!="antimatter") { outcome=VFXReconfigured.Compat.VolumetricExplosionsArmory?"drawn by Volumetric Explosions":"left to BDArmory (Volumetric Explosions' BD Armory option is off)"; return true; }
                 CelestialBody body=FlightGlobals.currentMainBody;
                 if(body==null) { outcome="no body"; return false; }
                 Vector3d radial=(Vector3d)d.Position-body.position;
@@ -492,7 +584,7 @@ namespace VolumetricExplosionFX.Ksp
                 float burst=(float)Warhead.BurstSize(d.Info.TntKg,d.Caliber);
                 bool explosive=!d.Hit&&d.Info.Kind!=WarheadKind.Kinetic&&d.Info.TntKg>0;
                 // Small hits (and anything beyond the effect distance, seen as a speck) get the light burst.
-                if(small||!pool.InRange(d.Position,d.Info.Kind==WarheadKind.Nuke))
+                if(!alongside&&(small||!pool.InRange(d.Position,d.Info.Kind==WarheadKind.Nuke)))
                 {
                     pool.Hit(ground||water?point:d.Position,up,small?burst:Mathf.Max(burst,2),explosive,ground,water);
                     Camera eye=FlightCamera.fetch!=null?FlightCamera.fetch.mainCamera:Camera.main;
@@ -514,6 +606,13 @@ namespace VolumetricExplosionFX.Ksp
                 var e=new DestructionEvent(snapshot,ground?EventKind.GroundImpact:water?EventKind.WaterImpact:EventKind.Destruction,Time.time);
                 FxPlan plan=VisualEnergy.Calculate(e,classifier,settings); Warhead.Apply(plan,d.Info);
                 if(look!=null) Exotic.ApplyLook(plan,look,d.Info.TntKg);
+                if(alongside)
+                {
+                    plan.Extras=true;
+                    outcome="antimatter glow over "+(VFXReconfigured.Compat.VolumetricExplosionsArmory?"Volumetric Explosions'":"BDArmory's")+" blast";
+                    if(!pool.Spawn(EventCluster.Single(0x40000000+(int)(warheadCount&0xFFFFFF),e,plan.VisualEnergyScore),plan)) outcome+=" (no room)";
+                    return true;
+                }
                 // The same charge already drawn (its part died first): one explosion, not two, even when no lobe is added.
                 bool nuclear=d.Info.Kind==WarheadKind.Nuke;
                 if(nuclear)
@@ -661,7 +760,7 @@ namespace VolumetricExplosionFX.Ksp
         {
             try
             {
-                if(pool==null||b==null||!settings.Enabled||!settings.Explosions) return;
+                if(pool==null||b==null||!settings.Enabled||!settings.Explosions||Alongside) return;   // (Volumetric Explosions draws a collapse too)
                 CelestialBody body=FlightGlobals.currentMainBody;
                 Vector3 foot; float width, height;
                 if(!Footprint(b,body,out foot,out width,out height)) return;
@@ -813,14 +912,17 @@ namespace VolumetricExplosionFX.Ksp
             for(int i=0;i<collapseZones.Count;i++) { CollapseZone z=collapseZones[i]; z.Point-=(Vector3)shift; collapseZones[i]=z; }
             for(int i=0;i<pendingCharges.Count;i++) { PendingCharge c=pendingCharges[i]; c.Where-=(Vector3)shift; c.Cluster.Shift(offset); pendingCharges[i]=c; }
             if(combat!=null) combat.Shift((Vector3)shift);
+            for(int i=0;i<veNukes.Count;i++) { VeNuke n=veNukes[i]; n.Where-=(Vector3)shift; veNukes[i]=n; }
             if(clusters!=null) clusters.Shift(offset);
             cache.Shift(offset);
             if(pool!=null) pool.Shift((Vector3)shift);
             if(stock!=null) stock.Shift(offset);
             VFXReconfigured.EffectsApi.Shift((Vector3)shift);
         }
+        // (VFX Reconfigured 0.12: not alongside Volumetric Explosions, whose own explosions are the ones FXMonger and BDArmory
+        // show then: hiding them hid its blasts.)
         bool ReplaceStock { get { return settings!=null&&settings.Enabled&&settings.ReplaceStockVisuals&&
-            (settings.Explosions||settings.Burst||settings.Ground||settings.Water); } }
+            (settings.Explosions||settings.Burst||settings.Ground||settings.Water)&&!Alongside; } }
         void OnGUI()
         {
             // A nuclear flash whites out the view for a moment (the eye and the camera are blinded), fading into a glare.

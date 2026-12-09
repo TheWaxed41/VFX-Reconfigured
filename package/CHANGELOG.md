@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.12.0
+- Works with Ishiaki's **Volumetric Explosions** (and **Rocket Smoke**) instead of warning against it. With Volumetric
+  Explosions installed and switched on, it draws every explosion, BD Armory's too as its own settings say, and VFX
+  Reconfigured draws no explosion, wreckage, ground fire, fire trail or building collapse of its own, and hides none of
+  the game's or BD Armory's (they are that mod's then). It still draws what that mod has no picture of, with nothing
+  else under it: Graviolium's blue flash and gravitational lens; antimatter's ionised-air glow; a battery's arc flashes
+  and venting jets of sparks; lithium's molten droplets and glare; salt water's criticality flashes; pulse units' chain
+  of flashes; their spark sound; and Far Future Weaponry's antimatter glow on its weapons' blasts.
+- With Volumetric Explosions, a part's blast is drawn by it from what the part held. A new config
+  (`Configs/VolumetricExplosions.cfg`) tells it what the exotic resources burn as: antimatter as hydrogen (a clean,
+  nearly smokeless flame) sized to the yield VFX Reconfigured draws, lithium as burning metal (white flash, pale smoke),
+  nuclear salt water as a steam explosion. Batteries are its own already (a blue-white flash by their charge).
+- A full antimatter tank (1 kt and up as drawn) and a magazine of fission pulse units are handed to Volumetric
+  Explosions' nuclear explosion (flash, fireball, mushroom cloud, dust, shock front), which its resource list alone
+  would cap at a 45 m fireball. Several tanks of one craft going up together make one.
+- With Rocket Smoke running too, the ground effects leave launch pads to it (its trench clouds and the deluge's steam);
+  engine dust everywhere else, water spray and vacuum ejecta stay.
+- The explosion settings say when Volumetric Explosions is drawing the explosions.
+- Needs BDArmory Lite 2.4.1 or later alongside Volumetric Explosions: an older one hid BD Armory's explosions for VFX
+  Reconfigured even where Volumetric Explosions left them to BD Armory.
+
 ## 0.11.5
 - Clouds behind an explosion no longer show through it. 0.11.4 took the cloud on a ray as spread evenly from where
   the ray enters the cloud layers' altitudes; a mushroom cap in clear air at those heights, with scattered clouds far

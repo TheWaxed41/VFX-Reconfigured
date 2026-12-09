@@ -225,6 +225,13 @@ namespace VolumetricExplosionFX.Rendering
             afterLeft=(int)Mathf.Clamp(3+(float)plan.VisualEnergyScore,3,9);
             Horizon=6;
             reentry=Reentry.Applies(plan,c.Surface,plan.ImpactSpeed);
+            if(plan.Extras)
+            {
+                // VFX Reconfigured 0.12: another mod draws the blast (FxPlan.Extras): only the sparks.
+                remainingPuffs=0; cloudStart=float.PositiveInfinity; afterStart=float.PositiveInfinity; arcCount=0; Horizon=2;
+                SetUpSparks(reentry);
+                return;
+            }
             if(reentry) { EmitReentry(); afterStart=float.PositiveInfinity; remainingPuffs=0; }
             else if(!c.Dome)
             {
@@ -296,8 +303,23 @@ namespace VolumetricExplosionFX.Rendering
                 }
             }
             else arcCount=0;
-            // VFX Reconfigured: a stream of sparks, flames and smoke after the blast (SparkSpec: venting battery cells,
-            // burning lithium).
+            SetUpSparks(reentry);
+            if(!reentry) EmitEmbers(burning,radius,speed);
+            EmitDebris(radius,speed);
+            if(!reentry) { if(shower!=null) EmitShower(); else EmitChunks(burning); }
+            if(c.Kind==EventKind.GroundImpact&&settings.Ground || c.Kind==EventKind.WaterImpact&&settings.Water)
+            {
+                EmitSurface(radius,speed);
+                if(burst!=null) EmitBurst();
+            }
+            if(settings.Shockwave&&(c.Ground||c.Water)&&c.Air>0.15f) EmitShockRing();
+            if(!reentry&&!c.Surface&&c.Air<0.02f&&burst!=null) EmitVacuum(radius,speed);
+        }
+        // VFX Reconfigured: a stream of sparks, flames and smoke after the blast (SparkSpec: venting battery cells,
+        // burning lithium); set up on its own for an extras-only plan too (FxPlan.Extras).
+        void SetUpSparks(bool reentry)
+        {
+            FxPlan plan=c.Plan; FxSettings settings=c.Settings;
             spark=!reentry&&settings.Explosions&&plan.Sparks!=null&&plan.Look!=null&&plan.Look.Modern?plan.Sparks:null;
             sparkAcc=0; flameAcc=0; smokeAcc=0; jetsOut=0;
             if(spark!=null)
@@ -326,16 +348,6 @@ namespace VolumetricExplosionFX.Rendering
                 }
                 Horizon=Mathf.Max(Horizon,(float)(spark.End+spark.Life*1.5)+(spark.SmokeRate>0?6:1));
             }
-            if(!reentry) EmitEmbers(burning,radius,speed);
-            EmitDebris(radius,speed);
-            if(!reentry) { if(shower!=null) EmitShower(); else EmitChunks(burning); }
-            if(c.Kind==EventKind.GroundImpact&&settings.Ground || c.Kind==EventKind.WaterImpact&&settings.Water)
-            {
-                EmitSurface(radius,speed);
-                if(burst!=null) EmitBurst();
-            }
-            if(settings.Shockwave&&(c.Ground||c.Water)&&c.Air>0.15f) EmitShockRing();
-            if(!reentry&&!c.Surface&&c.Air<0.02f&&burst!=null) EmitVacuum(radius,speed);
         }
         Color Dust(float light,float alpha) { return new Color(Mathf.Min(1,dust.r*light),Mathf.Min(1,dust.g*light),Mathf.Min(1,dust.b*light),alpha); }
         void EmitVacuum(float radius,float speed)

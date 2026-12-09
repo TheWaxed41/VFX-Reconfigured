@@ -247,11 +247,20 @@ namespace GroundBlastFx.Surface
                         }
                     }
                 }
+                // VFX Reconfigured 0.12: with Rocket Smoke running, a launch pad's cloud and its deluge's steam are its own (they
+                // come out of the pad's trench, as Volumetric Explosions' smoke): none of ours on a pad, so they are not drawn twice.
+                // Off the pad (dust kicked up on landing, water, structures) ours stay.
+                if (h.Hit && h.Surface == SurfaceKind.LaunchPad && VFXReconfigured.Compat.RocketSmoke)
+                {
+                    h.Hit = false;
+                    if (!_loggedRocketSmoke) { _loggedRocketSmoke = true; GeLog.Info("Rocket Smoke draws the launch pad's cloud and steam: VFX Reconfigured's ground effects leave the pad to it."); }
+                }
                 hits[i] = h;
             }
         }
 
         private bool _loggedFlippedNormal;
+        private bool _loggedRocketSmoke;
 
         /// <summary>Normale tournée vers le haut local ; journalise une fois un collider à faces inversées.</summary>
         private Vector3 FaceUp(Vector3 n, Vector3 up, Collider c)

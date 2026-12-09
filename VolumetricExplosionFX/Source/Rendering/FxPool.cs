@@ -152,7 +152,8 @@ namespace VolumetricExplosionFX.Rendering
             if(target>=0)
             {
                 bool ground=c.Ground&&settings.Ground, water=c.Representative.Kind==EventKind.WaterImpact&&settings.Water;
-                bool candidate=!Reentry.Applies(plan,ground,plan.ImpactSpeed)&&volumes.Material!=null&&settings.Volumetric&&!cam.orthographic&&distance<reach&&
+                // (VFX Reconfigured 0.12: an extras-only plan has no volume, fire volume, shock front, debris or shake: FxPlan.Extras)
+                bool candidate=!plan.Extras&&!Reentry.Applies(plan,ground,plan.ImpactSpeed)&&volumes.Material!=null&&settings.Volumetric&&!cam.orthographic&&distance<reach&&
                     VolumeEvolution.Evaluate(plan,0.1,settings.Explosions,settings.Burst,ground,water).Visible;
                 int volumeBudget=settings.Adaptive?governor.Volumes(settings.MaxVolumes):settings.MaxVolumes;
                 // No volume left: the least valuable one fades out and hands its place to this blast (a whole explosion
@@ -160,17 +161,17 @@ namespace VolumetricExplosionFX.Rendering
                 if(candidate&&ReservedVolumes>=volumeBudget&&weakestVolume>=0&&weakestVolume!=target&&fresh>weakestVolumeKeep+0.25)
                     slots[weakestVolume].ReleaseVolume();
                 bool volume=candidate&&ReservedVolumes<volumeBudget;
-                bool fireVolume=FireVolumes<volumeBudget;
+                bool fireVolume=!plan.Extras&&FireVolumes<volumeBudget;
                 // (A nuclear blast wave is seen from tens of kilometres.)
-                bool refraction=settings.Shockwave&&!cam.orthographic&&distance<(settings.Looks.UseClassic?2500:plan.Warhead==WarheadKind.Nuke?40000:8000);
-                slots[target].Begin(c,plan,settings,Math.Max(0,settings.MaxDebris-Debris),distance<1500,volume,refraction,fireVolume);
+                bool refraction=!plan.Extras&&settings.Shockwave&&!cam.orthographic&&distance<(settings.Looks.UseClassic?2500:plan.Warhead==WarheadKind.Nuke?40000:8000);
+                slots[target].Begin(c,plan,settings,plan.Extras?0:Math.Max(0,settings.MaxDebris-Debris),distance<1500,volume,refraction,fireVolume);
                 // A much stronger blast that swallows a young fireball takes over from it (it fades out instead of
                 // being drawn inside the new one).
                 if(slots[target].HasVolume&&plan.Warhead!=WarheadKind.Nuke)
                     for(int i=0;i<slots.Length;i++)
                         if(i!=target&&slots[i].HasVolume&&!slots[i].Nuclear&&slots[i].Age<6&&slots[i].Score<plan.VisualEnergyScore&&
                             Vector3.Distance(slots[i].Root.transform.position,position)<=slots[target].CoverRadius*0.8) slots[i].ReleaseVolume();
-                if(shake!=null) shake.Add(position,plan.VisualEnergyScore,plan.Atmosphere,VolumeEvolution.DomeRadius(plan),plan.Warhead==WarheadKind.Nuke);
+                if(shake!=null&&!plan.Extras) shake.Add(position,plan.VisualEnergyScore,plan.Atmosphere,VolumeEvolution.DomeRadius(plan),plan.Warhead==WarheadKind.Nuke);
                 MergePools(target);
                 Spawned++;
                 return true;

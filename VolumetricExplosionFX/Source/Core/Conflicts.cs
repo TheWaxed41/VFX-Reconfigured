@@ -7,8 +7,9 @@ namespace VolumetricExplosionFX.Core
     {
         // Assembly or GameData folder name, and the name players know it by.
         // VFX Reconfigured: the two mods it replaces count as well (their assemblies, or their GameData folders).
-        static readonly string[,] Known={ {"VolumetricExplosions","Volumetric Explosions"},
-            {"VolumetricExplosionFX","Volumetric Explosion FX (VFX Reconfigured replaces it)"},
+        // (VFX Reconfigured 0.12: Ishiaki's Volumetric Explosions is no longer one: VFX Reconfigured hands it the explosions,
+        // see VFXReconfigured.Compat.)
+        static readonly string[,] Known={ {"VolumetricExplosionFX","Volumetric Explosion FX (VFX Reconfigured replaces it)"},
             {"GroundBlastFx","Volumetric Ground FX (VFX Reconfigured replaces it)"},
             {"Volumetric Ground FX","Volumetric Ground FX (VFX Reconfigured replaces it)"} };
         public static string Find(IEnumerable<string> assemblies,IEnumerable<string> folders)
