@@ -24,7 +24,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 NAME = 'VolumetricFXReconfigured'
-REPO = 'waxedlightlyweatheredcutcopperstair001/VFX-Reconfigured'
+REPO = 'TheWaxed41/VFX-Reconfigured'
 UNSHIPPED = {'tools/release.py', 'README.md'}   # changes after a tag that don't change the released mod
 
 

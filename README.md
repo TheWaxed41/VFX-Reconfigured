@@ -40,7 +40,7 @@ Explosion shaders can only be rebuilt on Windows (Unity 2019.4.18f1 can't be lic
 
 1. Install Git, Python 3 (`py -m pip install numpy`), the .NET SDK 8 or newer, and Unity Hub with Unity
    **2019.4.18f1** (Windows Build Support is included on Windows).
-2. `git clone https://github.com/waxedlightlyweatheredcutcopperstair001/VFX-Reconfigured.git`
+2. `git clone https://github.com/TheWaxed41/VFX-Reconfigured.git`
 3. Copy `config.example.json` to `config.local.json` and set your KSP folder and `Unity.exe`.
 4. `py tools\make.py --deploy` builds everything and installs it into KSP (`--no-shaders` skips the Unity step).
 
