@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.13.0
+- Alongside Volumetric Explosions, antimatter's fire is **violet** again, as VFX Reconfigured drew it: a blast from
+  antimatter tanks, and Far Future Weaponry's antimatter weapons. Volumetric Explosions still draws the blast; VFX
+  Reconfigured recolours the fire seen in it (warm, bright colours take the new hue at the same brightness), within a
+  region that follows the blast and, for a nuclear one, its rising cloud.
+- Far Future Weaponry's **Mushroom Bomb** (the "mushroom" look) has green fire and dark green smoke over Volumetric
+  Explosions' or BD Armory's blast, and a burst near the ground leaves a green fire burning at ground zero for 40 s
+  (drawn by Volumetric Explosions as something burning, in its engines' green).
+- The recolour needs the new shader bundle: with an older one, the colours are left as they are (and the log says so).
+- Not possible yet: slowing Volumetric Explosions' explosions inside Far Future Weaponry's tachyon field, and colouring
+  its blasts from the start. It offers no way to ask for either.
+
 ## 0.12.0
 - Works with Ishiaki's **Volumetric Explosions** (and **Rocket Smoke**) instead of warning against it. With Volumetric
   Explosions installed and switched on, it draws every explosion, BD Armory's too as its own settings say, and VFX

@@ -6,11 +6,19 @@ Shader "VolumetricExplosionFX/TintSphere"
     //    (cut where the scene's depth ends it: the ground and craft inside are tinted, things beyond are not);
     //  - pass 1 adds the sphere's edge: a sharp rim where the ray grazes it, and a faint lattice on its surface, seen
     //    from outside and from inside.
+    //  - pass 2 (VFX Reconfigured 0.13) recolours another mod's explosion (Volumetric Explosions draws the blast; FFW's
+    //    and the antimatter looks want violet or green fire): inside a vertical capsule round the blast, warm bright pixels
+    //    (fire) take a new hue at the same brightness, and grey ones (smoke) are tinted. It reads a copy of the finished
+    //    image (_VefxRecolourSrc), after the image effects, where that mod's simulated smoke is drawn (LensPass).
     Properties
     {
         _TsSphere ("Centre (world), radius (m)", Vector) = (0,0,0,100)
         _TsTint ("Tint colour, strength", Vector) = (0.6,1,0.65,1)
         _TsEdge ("Edge colour, strength", Vector) = (0.3,1,0.45,1)
+        _RcA ("Recolour: capsule base (world), radius (m)", Vector) = (0,0,0,100)
+        _RcB ("Recolour: capsule top (world), smoke tint strength", Vector) = (0,100,0,0)
+        _RcFire ("Recolour: fire colour, strength", Vector) = (0.6,0.45,1,1)
+        _RcSmoke ("Recolour: smoke colour", Vector) = (0.1,0.26,0.08,0)
     }
     SubShader
     {
@@ -107,6 +115,53 @@ Shader "VolumetricExplosionFX/TintSphere"
                 float b=dot(c,d);
                 if(b>0&&b<scene) e+=1.5*smoothstep(0.965,0.998,h/R)*(1-smoothstep(0.998,1,h/R));
                 return float4(max(_TsEdge.rgb*_TsEdge.w*e,0),0);
+            }
+            ENDCG
+        }
+        Pass
+        {
+            // VFX Reconfigured 0.13: the recolour (see the top). Written whole: outside the capsule the copy is put back as it was.
+            Cull Off ZWrite Off ZTest Always
+            Blend Off
+            CGPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma target 3.0
+            #pragma only_renderers d3d11 glcore metal
+            sampler2D _VefxRecolourSrc;
+            float4 _RcA, _RcB, _RcFire, _RcSmoke;
+            float4 frag(v2f i):SV_Target
+            {
+                float2 uv=i.pos.xy/_ScreenParams.xy;
+                float3 col=tex2D(_VefxRecolourSrc,clamp(uv,0.001,0.999)).rgb;
+                float3 d=normalize(i.view);
+                float3 a=mul(UNITY_MATRIX_V,float4(_RcA.xyz,1)).xyz, b=mul(UNITY_MATRIX_V,float4(_RcB.xyz,1)).xyz;
+                float R=max(_RcA.w,1e-3);
+                // The view ray's nearest approach to the capsule's axis (the eye at the origin, s along the ray).
+                float3 u=b-a; float C=max(dot(u,u),1e-6);
+                float t=saturate(dot(-a,u-d*dot(d,u))/max(C-dot(d,u)*dot(d,u),1e-6));
+                float s=max(dot(d,a+t*u),0);
+                t=saturate(dot(s*d-a,u)/C);
+                s=max(dot(d,a+t*u),0);
+                float gap=length(s*d-(a+t*u));
+                float w=1-smoothstep(0.7*R,R,gap);
+                // (not what stands in front of it: the scene nearer than the capsule's near side)
+                float eye=LinearEyeDepth(SAMPLE_DEPTH_TEXTURE_PROJ(_CameraDepthTexture,UNITY_PROJ_COORD(i.screen)));
+                float scene=min(eye/max(-d.z,1e-4),1e7);
+                w*=saturate((scene-(s-R))/(0.3*R));
+                if(w<=0.001) return float4(col,1);
+                const float3 L=float3(0.299,0.587,0.114);
+                float mx=max(col.r,max(col.g,col.b)), mn=min(col.r,min(col.g,col.b)), m=max(mx,1e-4);
+                float sat=(mx-mn)/m, lum=dot(col,L);
+                // Fire: red to yellow (red the most, blue the least), and bright.
+                float warm=saturate((col.r-col.b)/m*1.6)*saturate(1+(col.r-col.g)/m*6)*step(col.b,col.g+0.02*m);
+                float fire=warm*smoothstep(0.12,0.45,mx);
+                float3 hue=_RcFire.rgb/max(dot(_RcFire.rgb,L),1e-3);
+                float3 c=lerp(col,hue*lum,saturate(fire*w*_RcFire.w));
+                // Smoke: what is grey, toward the smoke's colour at the same brightness.
+                float3 smoke=_RcSmoke.rgb/max(dot(_RcSmoke.rgb,L),1e-3);
+                c=lerp(c,smoke*lum,saturate((1-saturate(sat*3))*w*_RcB.w));
+                return float4(max(c,0),1);
             }
             ENDCG
         }

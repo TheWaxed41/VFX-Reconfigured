@@ -285,6 +285,7 @@ namespace VolumetricExplosionFX.Ksp
                 if(pool==null) return;
             }
             VFXReconfigured.EffectsApi.Refresh();
+            Recolours.Tick(); TickFires();
             if(Input.GetKey(KeyCode.LeftAlt)&&Input.GetKeyDown(KeyCode.F8)) overlay=!overlay;
             if(Input.GetKey(KeyCode.LeftAlt)&&Input.GetKeyDown(KeyCode.F7))
             {
@@ -477,7 +478,12 @@ namespace VolumetricExplosionFX.Ksp
             {
                 case ExoticKind.Antimatter:
                     warhead=Exotic.AntimatterWarhead(exotic.Units); Warhead.Apply(plan,warhead); Exotic.ApplyAntimatter(plan,exotic.Units);
-                    if(warhead.Kind==WarheadKind.Nuke) QueueNuke(where,warhead.TntKg/1e6,s);
+                    {
+                        Vector3 up=SnapshotReader.Vector(s.Environment.Up); float air=(float)Numbers.Clamp(plan.Atmosphere,0,1);
+                        if(warhead.Kind==WarheadKind.Nuke) { QueueNuke(where,warhead.TntKg/1e6,s); Recolours.Add(where,up,warhead.TntKg/1e6,0,air,Recolours.AntimatterViolet,default(Color),0,0); }
+                        // (its own blast, from Configs/VolumetricExplosions.cfg: hydrogen at 3,600 kg a unit, burning only in air)
+                        else if(air>0.05f) Recolours.Add(where,up,0,Mathf.Min(45,1.75f*Mathf.Pow((float)(2520*exotic.Units*Math.Min(1,air*1.5)),0.29f)),air,Recolours.AntimatterViolet,default(Color),0,0);
+                    }
                     break;
                 case ExoticKind.PulseUnits:
                     warhead=Exotic.PulseWarhead(exotic.Units); Warhead.Apply(plan,warhead); Exotic.ApplyPulseUnits(plan,exotic.Units);
@@ -504,6 +510,50 @@ namespace VolumetricExplosionFX.Ksp
             warheadCount++;
             pendingCharges.Add(new PendingCharge { Cluster=EventCluster.Single(0x40000000+(int)(warheadCount&0xFFFFFF),e,plan.VisualEnergyScore), Plan=plan, Where=where,
                 Up=SnapshotReader.Vector(s.Environment.Up), Burst=1, Kind=e.Kind });
+        }
+        // VFX Reconfigured 0.13: the "mushroom" look (Far Future Weaponry's Mushroom Bomb) alongside Volumetric Explosions:
+        // its blast is that mod's (or BDArmory's), in their colours; here its fire is turned green and its smoke dark green
+        // (Recolours), and a burst near the ground leaves a green fire burning at ground zero (Sources.Burning, tint 10).
+        string MushroomAlongside(CombatBridge.Detonation d)
+        {
+            CelestialBody body=FlightGlobals.currentMainBody;
+            if(body==null) return "no body";
+            Vector3d radial=(Vector3d)d.Position-body.position;
+            Vector3 up=(Vector3)radial.normalized;
+            double altitude=radial.magnitude-body.Radius;
+            double pressure=body.atmosphere?body.GetPressure(Math.Max(altitude,0)):0;
+            float air=pressure>0?(float)Numbers.Clamp(body.GetDensity(pressure,body.GetTemperature(Math.Max(altitude,0)))/1.225,0,1):0;
+            bool nuclear=d.Info.Kind==WarheadKind.Nuke;
+            double kt=nuclear?d.Info.TntKg/1e6:0;
+            float ball=nuclear?54.86f*Mathf.Pow((float)kt,0.4f):Mathf.Min(45,1.8f*Mathf.Pow((float)Math.Max(d.Info.TntKg,0.01),1f/3));
+            Vector3 below, at=d.Position;
+            bool ground=SnapshotReader.GroundBelow(d.Position+up*2,up,ball+2,out below);
+            if(ground) at=below;
+            Recolours.Add(at,up,kt,nuclear?0:ball,air,Recolours.MushroomGreen,Recolours.MushroomSmoke,0.55f,nuclear?180:40);
+            string fire="";
+            if(ground&&air>0.05f&&VFXReconfigured.Compat.CanBurn)
+            {
+                veFires.Add(new VeFire { Id=0x56465200+(++fireCount&0xFF), At=below, Up=up, Radius=Mathf.Clamp(0.15f*ball,4,120), Until=Time.time+40 });
+                fire=", a green fire left burning";
+            }
+            return "green fire and smoke over "+(VFXReconfigured.Compat.VolumetricExplosionsArmory?"Volumetric Explosions'":"BDArmory's")+" blast"+fire+
+                (LensPass.CanRecolour?"":" (no recolour: the shader bundle is older than 0.13.0)");
+        }
+        struct VeFire { public int Id; public Vector3 At, Up; public float Radius, Until; }
+        readonly List<VeFire> veFires=new List<VeFire>();
+        int fireCount;
+        // Said again every frame while it burns (Volumetric Explosions keeps no more of it than the frame before).
+        void TickFires()
+        {
+            float now=Time.time;
+            for(int i=veFires.Count-1;i>=0;i--)
+            {
+                VeFire f=veFires[i];
+                if(now>=f.Until||!VFXReconfigured.Compat.CanBurn) { veFires.RemoveAt(i); continue; }
+                // (it dies down over its last quarter)
+                float left=Mathf.Clamp01((f.Until-now)/10f);
+                VFXReconfigured.Compat.Burning(f.Id,f.At,f.Up,f.Radius*(0.4f+0.6f*left),0.5f*left,0.08f,25,10,left);
+            }
         }
         // One nuclear explosion for the tanks of one craft going up together: a second within the first one's fireball in the
         // same few seconds is the same explosion (they were two mushrooms side by side).
@@ -567,6 +617,7 @@ namespace VolumetricExplosionFX.Ksp
                 // VFX Reconfigured 0.12: alongside Volumetric Explosions the blast is its own (or BDArmory's, as its settings say);
                 // the antimatter look adds only its glow.
                 bool alongside=Alongside;
+                if(alongside&&look=="mushroom") { outcome=MushroomAlongside(d); return true; }
                 if(alongside&&look!="antimatter") { outcome=VFXReconfigured.Compat.VolumetricExplosionsArmory?"drawn by Volumetric Explosions":"left to BDArmory (Volumetric Explosions' BD Armory option is off)"; return true; }
                 CelestialBody body=FlightGlobals.currentMainBody;
                 if(body==null) { outcome="no body"; return false; }
@@ -606,8 +657,11 @@ namespace VolumetricExplosionFX.Ksp
                 var e=new DestructionEvent(snapshot,ground?EventKind.GroundImpact:water?EventKind.WaterImpact:EventKind.Destruction,Time.time);
                 FxPlan plan=VisualEnergy.Calculate(e,classifier,settings); Warhead.Apply(plan,d.Info);
                 if(look!=null) Exotic.ApplyLook(plan,look,d.Info.TntKg);
+                bool nuclearLook=d.Info.Kind==WarheadKind.Nuke;
                 if(alongside)
                 {
+                    Recolours.Add(point,up,nuclearLook?d.Info.TntKg/1e6:0,nuclearLook?0:Mathf.Min(45,1.8f*Mathf.Pow((float)Math.Max(d.Info.TntKg,0.01),1f/3)),
+                        (float)Numbers.Clamp(density/1.225,0,1),Recolours.AntimatterViolet,default(Color),0,0);
                     plan.Extras=true;
                     outcome="antimatter glow over "+(VFXReconfigured.Compat.VolumetricExplosionsArmory?"Volumetric Explosions'":"BDArmory's")+" blast";
                     if(!pool.Spawn(EventCluster.Single(0x40000000+(int)(warheadCount&0xFFFFFF),e,plan.VisualEnergyScore),plan)) outcome+=" (no room)";
@@ -913,6 +967,8 @@ namespace VolumetricExplosionFX.Ksp
             for(int i=0;i<pendingCharges.Count;i++) { PendingCharge c=pendingCharges[i]; c.Where-=(Vector3)shift; c.Cluster.Shift(offset); pendingCharges[i]=c; }
             if(combat!=null) combat.Shift((Vector3)shift);
             for(int i=0;i<veNukes.Count;i++) { VeNuke n=veNukes[i]; n.Where-=(Vector3)shift; veNukes[i]=n; }
+            for(int i=0;i<veFires.Count;i++) { VeFire f=veFires[i]; f.At-=(Vector3)shift; veFires[i]=f; }
+            Recolours.Shift((Vector3)shift);
             if(clusters!=null) clusters.Shift(offset);
             cache.Shift(offset);
             if(pool!=null) pool.Shift((Vector3)shift);
@@ -979,6 +1035,7 @@ namespace VolumetricExplosionFX.Ksp
         {
             if(active==this) active=null;
             VFXReconfigured.EffectsApi.Clear();
+            Recolours.Clear(); veFires.Clear();
             if(subscribed)
             {
                 GameEvents.onPartWillDie.Remove(OnWillDie); GameEvents.onPartDie.Remove(OnDie);

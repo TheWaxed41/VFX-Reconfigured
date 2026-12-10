@@ -20,7 +20,9 @@ namespace VFXReconfigured
         static bool looked;
         static FieldInfo veEnabled, veBDArmory, veArmory, smokeOn;
         static PropertyInfo veLevel;
-        static MethodInfo veNuke;
+        static MethodInfo veNuke, veBurning;
+        static Type veExhaust;
+        static bool burningFailed;
         static bool veFound, smokeFound, nukeFailed;
 
         static void Look()
@@ -46,6 +48,8 @@ namespace VFXReconfigured
                         {
                             veLevel=sources.GetProperty("Level",S);
                             veNuke=sources.GetMethod("Nuke",S,null,new[]{typeof(Vector3d),typeof(float),typeof(Vector3d)},null);
+                            veExhaust=a.assembly.GetType("VolumetricExplosions.Exhaust");
+                            if(veExhaust!=null) veBurning=sources.GetMethod("Burning",S,null,new[]{veExhaust.MakeByRefType()},null);
                         }
                     }
                     else if(a.name=="RocketSmoke")
@@ -123,6 +127,42 @@ namespace VFXReconfigured
                 Debug.LogWarning("[VFXR] Volumetric Explosions' nuclear explosion failed, not asked again this game: "+(ex.InnerException??ex).Message);
                 return false;
             }
+        }
+
+        /// <summary>Volumetric Explosions takes something burning (Sources.Burning, ExhaustKind.Burning) in a flame colour of
+        /// its engines' too (level 5 and up: tint 10, a kerosene engine's green igniter).</summary>
+        public static bool CanBurn { get { return VolumetricExplosions&&veBurning!=null&&!burningFailed&&Level>=5; } }
+
+        /// <summary>
+        /// Something burning on the ground, said to Volumetric Explosions for this frame (say it again every frame while it
+        /// burns, from Update): its smoke rises as a plume, its flame in this colour (Exhaust.tint: 0 fuel, 1 solid, 2
+        /// monopropellant, 4 hydrogen, 5 methane's violet, 10 green). id: the same every frame for the same fire. radius: how
+        /// big the fire is (m); amount: how much smoke (1 a solid booster's); shade: how light it is (0.03 soot to 0.85
+        /// steam); lasts: seconds its smoke hangs; fire: how bright its flame is (0 to 1). True if it was taken.
+        /// </summary>
+        public static bool Burning(int id,Vector3d at,Vector3d up,float radius,float amount,float shade,float lasts,int tint,float fire)
+        {
+            if(!CanBurn) return false;
+            try
+            {
+                object e=Activator.CreateInstance(veExhaust);
+                Set(e,"id",id); Set(e,"rim",at); Set(e,"along",up); Set(e,"going",Vector3d.zero);
+                Set(e,"nozzle",radius); Set(e,"flame",radius*1.5f); Set(e,"running",0.05f); Set(e,"amount",amount);
+                Set(e,"shade",shade); Set(e,"warm",0f); Set(e,"lasts",lasts); Set(e,"tint",tint); Set(e,"fire",fire); Set(e,"kind",2);
+                object r=veBurning.Invoke(null,new[]{e});
+                return r is bool&&(bool)r;
+            }
+            catch(Exception ex)
+            {
+                burningFailed=true;
+                Debug.LogWarning("[VFXR] Volumetric Explosions did not take a fire, not asked again this game: "+(ex.InnerException??ex).Message);
+                return false;
+            }
+        }
+        static void Set(object o,string field,object value)
+        {
+            FieldInfo f=veExhaust.GetField(field,BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.Instance);
+            if(f!=null) f.SetValue(o,value);
         }
 
         /// <summary>Rocket Smoke is installed and drawing (it needs Volumetric Explosions switched on, and its own "Rocket smoke" toggle).</summary>

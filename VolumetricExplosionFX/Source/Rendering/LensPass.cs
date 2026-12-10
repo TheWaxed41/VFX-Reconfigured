@@ -25,6 +25,61 @@ namespace VolumetricExplosionFX.Rendering
             if(Time.frameCount!=tintFrame) { tints.Clear(); tintFrame=Time.frameCount; }
             tints.Add(tint);
         }
+        // VFX Reconfigured 0.13: another mod's explosion recoloured (TintSphere.shader pass 2; Recolours): a vertical capsule,
+        // its fire's new colour and its smoke's tint. Drawn after the image effects, in a buffer of its own: Volumetric
+        // Explosions draws its simulated smoke as an image effect, after AfterForwardAlpha.
+        internal struct Recolour { public Vector3 Base, Top; public float Radius, SmokeStrength; public Vector4 Fire; public Color Smoke; }
+        static readonly List<Recolour> recolours=new List<Recolour>();
+        static int recolourFrame=-1;
+        internal static void RegisterRecolour(Recolour r)
+        {
+            if(Time.frameCount!=recolourFrame) { recolours.Clear(); recolourFrame=Time.frameCount; }
+            recolours.Add(r);
+        }
+        /// <summary>The loaded bundle's TintSphere has the recolour pass (a bundle built before 0.13.0 has not).</summary>
+        internal static bool CanRecolour { get { return TintMaterial!=null&&TintMaterial.passCount>2; } }
+        static CommandBuffer after;
+        static Camera afterAttached;
+        static readonly int RcSrcId=Shader.PropertyToID("_VefxRecolourSrc"), RcAId=Shader.PropertyToID("_RcA"), RcBId=Shader.PropertyToID("_RcB"),
+            RcFireId=Shader.PropertyToID("_RcFire"), RcSmokeId=Shader.PropertyToID("_RcSmoke");
+        static void DrawRecolours(Camera cam)
+        {
+            bool any=CanRecolour&&recolourFrame==Time.frameCount&&recolours.Count>0;
+            if(!any) { if(after!=null) after.Clear(); return; }
+            if(after==null) after=new CommandBuffer { name="VFXR recolour" };
+            if(afterAttached!=cam)
+            {
+                if(afterAttached!=null) afterAttached.RemoveCommandBuffer(CameraEvent.AfterImageEffects,after);
+                afterAttached=cam; cam.AddCommandBuffer(CameraEvent.AfterImageEffects,after);
+            }
+            after.Clear();
+            Matrix4x4 view=cam.worldToCameraMatrix, projection=cam.projectionMatrix;
+            after.GetTemporaryRT(RcSrcId,-1,-1,0,FilterMode.Bilinear,RenderTextureFormat.DefaultHDR);
+            for(int i=0;i<recolours.Count;i++)
+            {
+                Recolour r=recolours[i];
+                after.Blit(BuiltinRenderTextureType.CameraTarget,RcSrcId);
+                after.SetRenderTarget(BuiltinRenderTextureType.CameraTarget);
+                after.SetViewProjectionMatrices(view,projection);
+                after.SetGlobalTexture(RcSrcId,RcSrcId);
+                block.Clear();
+                block.SetVector(RcAId,new Vector4(r.Base.x,r.Base.y,r.Base.z,r.Radius));
+                block.SetVector(RcBId,new Vector4(r.Top.x,r.Top.y,r.Top.z,r.SmokeStrength));
+                block.SetVector(RcFireId,r.Fire); block.SetColor(RcSmokeId,r.Smoke);
+                after.DrawMesh(Quad(),Matrix4x4.identity,TintMaterial,0,2,block);
+            }
+            after.ReleaseTemporaryRT(RcSrcId);
+        }
+        static Mesh Quad()
+        {
+            if(quad==null)
+            {
+                quad=new Mesh { name="VFXR lens quad" };
+                quad.vertices=new[]{new Vector3(-1,-1,0),new Vector3(1,-1,0),new Vector3(1,1,0),new Vector3(-1,1,0)};
+                quad.triangles=new[]{0,1,2,0,2,3}; quad.bounds=new Bounds(Vector3.zero,Vector3.one*2e5f);
+            }
+            return quad;
+        }
         static readonly List<Lens> lenses=new List<Lens>();
         static readonly List<Glow> glows=new List<Glow>();
         static int listFrame=-1, glowFrame=-1;
@@ -50,6 +105,7 @@ namespace VolumetricExplosionFX.Rendering
         internal static void PreCull(Camera cam)
         {
             if(cam==null||cam!=CameraRig.Near) return;
+            DrawRecolours(cam);
             bool anyLens=Material!=null&&listFrame==Time.frameCount&&lenses.Count>0;
             bool anyGlow=GlowMaterial!=null&&glowFrame==Time.frameCount&&glows.Count>0;
             bool anyTint=TintMaterial!=null&&tintFrame==Time.frameCount&&tints.Count>0;
@@ -67,12 +123,7 @@ namespace VolumetricExplosionFX.Rendering
                 CommandBuffer[] all=cam.GetCommandBuffers(CameraEvent.AfterForwardAlpha);
                 if(all.Length==0||all[all.Length-1]!=buffer) { cam.RemoveCommandBuffer(CameraEvent.AfterForwardAlpha,buffer); cam.AddCommandBuffer(CameraEvent.AfterForwardAlpha,buffer); }
             }
-            if(quad==null)
-            {
-                quad=new Mesh { name="VFXR lens quad" };
-                quad.vertices=new[]{new Vector3(-1,-1,0),new Vector3(1,-1,0),new Vector3(1,1,0),new Vector3(-1,1,0)};
-                quad.triangles=new[]{0,1,2,0,2,3}; quad.bounds=new Bounds(Vector3.zero,Vector3.one*2e5f);
-            }
+            Quad();
             buffer.Clear();
             if(anyGlow||anyTint)
             {
@@ -117,6 +168,10 @@ namespace VolumetricExplosionFX.Rendering
             if(attached!=null&&buffer!=null) attached.RemoveCommandBuffer(CameraEvent.AfterForwardAlpha,buffer);
             attached=null;
             if(buffer!=null) { buffer.Release(); buffer=null; }
+            if(afterAttached!=null&&after!=null) afterAttached.RemoveCommandBuffer(CameraEvent.AfterImageEffects,after);
+            afterAttached=null;
+            if(after!=null) { after.Release(); after=null; }
+            recolours.Clear();
             if(quad!=null) { Object.Destroy(quad); quad=null; }
             lenses.Clear(); glows.Clear(); tints.Clear(); Material=null; GlowMaterial=null; TintMaterial=null;
         }
