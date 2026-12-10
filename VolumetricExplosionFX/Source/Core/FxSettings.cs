@@ -17,6 +17,9 @@ namespace VolumetricExplosionFX.Core
         // VFX Reconfigured: explosion timing and look (see Reconfig).
         public double ExplosionSpeed=1.5, GlowSeconds=1.5, SmokeHalfLife=3, SmokeMaxSeconds=60, NukeGlowSeconds=12, NukeSmokeHalfLife=90;
         public double SmokeOpacity=1, EdgeGlow=1, Brightness=1.4;
+        // VFX Reconfigured 0.14: how far the fireball and its smoke are lit in the newer, softer way (HeroVolume.shader,
+        // _Reconf.w): 0 as before 0.14, 1 fully.
+        public double SoftLighting=1;
         public bool SmokeShadows=true;
         public double AtmosphericHaze=1;
         public bool ExoticFuels=true;   // VFX Reconfigured: antimatter and Graviolium tanks get their own explosions (Exotic)
@@ -77,7 +80,7 @@ namespace VolumetricExplosionFX.Core
             DebrisTriangles=o.DebrisTriangles; ResidueSeconds=o.ResidueSeconds; Distance=o.Distance; Intensity=o.Intensity; DebrisDensity=o.DebrisDensity;
             Looks=o.Looks; Adaptive=o.Adaptive; VolumeDivisor=o.VolumeDivisor; LowMemory=o.LowMemory;
             ExplosionSpeed=o.ExplosionSpeed; GlowSeconds=o.GlowSeconds; SmokeHalfLife=o.SmokeHalfLife; SmokeMaxSeconds=o.SmokeMaxSeconds;
-            NukeGlowSeconds=o.NukeGlowSeconds; NukeSmokeHalfLife=o.NukeSmokeHalfLife; SmokeOpacity=o.SmokeOpacity; EdgeGlow=o.EdgeGlow; Brightness=o.Brightness; SmokeShadows=o.SmokeShadows; AtmosphericHaze=o.AtmosphericHaze; ExoticFuels=o.ExoticFuels;
+            NukeGlowSeconds=o.NukeGlowSeconds; NukeSmokeHalfLife=o.NukeSmokeHalfLife; SmokeOpacity=o.SmokeOpacity; EdgeGlow=o.EdgeGlow; SoftLighting=o.SoftLighting; Brightness=o.Brightness; SmokeShadows=o.SmokeShadows; AtmosphericHaze=o.AtmosphericHaze; ExoticFuels=o.ExoticFuels;
             CameraShake=o.CameraShake; PhotoMode=o.PhotoMode; Profile=o.Profile;
         }
         public string Structure { get { return Volumetric+"|"+MaxEvents+"|"+ParticlesPerEvent+"|"+MaxDebrisParts; } }
@@ -94,7 +97,7 @@ namespace VolumetricExplosionFX.Core
             ExplosionSpeed=Numbers.Clamp(ExplosionSpeed,0.5,3); GlowSeconds=Numbers.Clamp(GlowSeconds,0.3,6);
             SmokeHalfLife=Numbers.Clamp(SmokeHalfLife,0.5,30); SmokeMaxSeconds=Numbers.Clamp(SmokeMaxSeconds,5,180);
             NukeGlowSeconds=Numbers.Clamp(NukeGlowSeconds,2,60); NukeSmokeHalfLife=Numbers.Clamp(NukeSmokeHalfLife,5,300);
-            SmokeOpacity=Numbers.Clamp(SmokeOpacity,0.1,2); EdgeGlow=Numbers.Clamp(EdgeGlow,0,1); Brightness=Numbers.Clamp(Brightness,0.5,2.5); AtmosphericHaze=Numbers.Clamp(AtmosphericHaze,0,3);
+            SmokeOpacity=Numbers.Clamp(SmokeOpacity,0.1,2); EdgeGlow=Numbers.Clamp(EdgeGlow,0,1); SoftLighting=Numbers.Clamp(SoftLighting,0,1); Brightness=Numbers.Clamp(Brightness,0.5,2.5); AtmosphericHaze=Numbers.Clamp(AtmosphericHaze,0,3);
         }
     }
 }

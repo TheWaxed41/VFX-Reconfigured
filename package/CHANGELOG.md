@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.14.0
+- **Softer, more natural lighting of fireballs and smoke**, after Ishiaki's Volumetric Explosions (CC BY 4.0):
+  - Smoke shows the square root of the light on it: shadows are lifted (deep, never black), sunlit tops don't burn out,
+    and billows read as soft grey relief. At night a smoke cloud still shows by what little light there is.
+  - Less light reaches the clefts between billows, and the open sky lights a cloud's top more than its underside.
+  - The fire lights the smoke wrapping it orange by day too, further into the cloud; hot soot glows; the fire shows
+    through the smoke rolling over it a little more.
+  - Thin dark smoke is a paler grey haze instead of a black fringe.
+  - The hottest fire goes over to pale yellow-white, as a camera sees it, and a fireball keeps a soft glow round it by day.
+  - Nuclear clouds keep their shape and get the same soft light and shade, plus a dark crust over the fireball while
+    its gas still glows (the fire showing through its gaps), and a white-hot fireball that goes over to white.
+  - New slider: Explosion Effects > Fire & smoke > *Soft lighting* (0 to 100%, default 100%; 0 is the lighting of 0.13).
+- Needs the new shader bundle: with an older one, explosions look as in 0.13.
+
 ## 0.13.0
 - Alongside Volumetric Explosions, antimatter's fire is **violet** again, as VFX Reconfigured drew it: a blast from
   antimatter tanks, and Far Future Weaponry's antimatter weapons. Volumetric Explosions still draws the blast; VFX

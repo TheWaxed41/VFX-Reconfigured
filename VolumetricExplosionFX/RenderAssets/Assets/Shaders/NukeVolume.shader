@@ -78,6 +78,18 @@ Shader "VolumetricExplosionFX/NukeVolume"
             }
             float4 _LightDirection, _SunColor, _Context;
             float4 _VefxSky;   // sky light of the scene (FxPool), w = 1 once set
+            // VFX Reconfigured 0.14: the soft lighting (_Reconf.w: 0 as before, 1 fully; set with the fireball's, see
+            // HeroVolume.shader's Tone), after Ishiaki's Volumetric Explosions (CC BY 4.0): the cloud shows the square root of
+            // the light on it (shade lifted, sunlit tops held back: its billows read as soft relief, not black folds under a
+            // blown-out top), a dark crust where its gas still glows, and the white-hot fireball going over to white.
+            float4 _Reconf;   // (x unused here, z the flame's tint: see Antimatter below; w the soft lighting)
+            float SoftK() { return saturate(_Reconf.w); }
+            float3 Tone(float3 light)
+            {
+                [branch] if(SoftK()<=0.001) return light;
+                float3 L=max(light,0);
+                return lerp(light,(sqrt(L+0.0025)-0.05)*1.05,SoftK());
+            }
             float4 _VefxBolt; float _VefxBoltRange;   // a lightning stroke flashing in the cloud (world, strength; range m)
             struct v2f { float4 vertex:SV_POSITION; float3 world:TEXCOORD0; float4 screen:TEXCOORD1; };
             v2f vert(float4 vertex:POSITION)
@@ -354,7 +366,6 @@ Shader "VolumetricExplosionFX/NukeVolume"
             // Incandescence: deep red, orange, yellow, white with temperature (0..1).
             // VFX Reconfigured: _Reconf.z = 1 for an antimatter blast: its glowing air is ionised nitrogen, violet-blue, round a
             // white-hot core (not the red-orange of a nuclear fireball).
-            float4 _Reconf;
             float3 Antimatter(float3 c,float t)
             {
                 float lum=dot(c,float3(0.3,0.5,0.2));
@@ -397,6 +408,7 @@ Shader "VolumetricExplosionFX/NukeVolume"
                 float k=4.5*sqrt(dot(d,d))/max(W,1e-6)*_NkWave.w;   // per metre: about 4 through the wall at full strength
                 float3 lt=(float3(1,0.95,0.88)*_NkSun.x*smoothstep(-0.02,0.1,L.y)*(Phase(0.4,c)*0.5+0.4)+sky*1.5)
                     +(BlackBody(_NkTorus.w)*_NkTorus.w*0.6+_NkCap.w*float3(1,0.9,0.8)*0.8)*0.7;   // (lit by the fireball too: at night)
+                lt=Tone(lt);   // 0.14: the soft lighting, as on the cloud
                 float3 col=0; float T=1;
                 [unroll] for(int sg=0;sg<2;sg++)
                 {
@@ -541,6 +553,10 @@ Shader "VolumetricExplosionFX/NukeVolume"
                             light+=BlackBody(_NkTorus.w)*(heat2*smoothstep(1.3,0.35,core)*4*(0.35+0.65*cavity)
                                 +_NkTorus.w*(1.2+2*night)*R*R/(R*R+dot(under,under))*(0.25+0.75*below));
                             light*=1-0.68*cavity;   // (deeper folds: contrast)
+                            // 0.14: a camera set for the fireball sees the daylight on the dust in it as next to nothing: a
+                            // dark crust with the fire glowing through its gaps, the daylit cloud only where it has cooled
+                            // (Volumetric Explosions; it was a pale ball over its fire). Its own glow (emis) is untouched.
+                            light*=1-0.55*SoftK()*smoothstep(0.06,0.4,m.z);
                         }
                         // A thin veil of vapour alone (Wilson cloud, collar, ice cap): lit straight, no shadow march (the
                         // Wilson dome is kilometres wide and nearly transparent: marching its shadow cost 27 ms).
@@ -565,7 +581,7 @@ Shader "VolumetricExplosionFX/NukeVolume"
                         }
                         float3 albedo=(m.x*_NkCap.rgb+m.y*_NkDust.rgb+m.w*float3(0.92,0.93,0.95))/max(m.x+m.y+m.w,1e-4);
                         float alpha=1-exp(-ext*hs);
-                        col+=T*alpha*albedo*light;
+                        col+=T*alpha*albedo*Tone(light);
                         // (blinding while white-hot, then exposed so its cells and darker seams show: it stayed a flat,
                         // saturated ball for seconds)
                         if(m.z>0.02) emis+=T*alpha*BlackBody(m.z)*pow(m.z,2.2)*(9+11*_NkCap.w)*(1+1.2*night);
@@ -586,7 +602,11 @@ Shader "VolumetricExplosionFX/NukeVolume"
                     t+=adv/dl;
                 }
                 float a=1-T;
-                float3 rgb=col+Expose(emis);
+                float3 shown=Expose(emis);
+                // 0.14: a camera's shoulder: the white-hot fireball's light past the picture's top goes over to white.
+                float top=max(emis.r,max(emis.g,emis.b));
+                shown=lerp(shown,max(shown.r,max(shown.g,shown.b)),SoftK()*0.6*saturate((top-1.2)*0.35));
+                float3 rgb=col+shown;
                 // Aerial perspective: kilometres of air between the eye and the cloud blue and soften it.
                 if(front>0&&_AerialT.w<0.5)   // (VFX Reconfigured: the shared aerial perspective replaces this when set)
                 {

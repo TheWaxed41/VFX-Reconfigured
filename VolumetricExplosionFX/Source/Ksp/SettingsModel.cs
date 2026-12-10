@@ -88,6 +88,7 @@ namespace VolumetricExplosionFX.Rendering
             Slider(blast,L("VfxrBrightness","Brightness"),L("VfxrBrightnessHint","How bright and white-hot the flash is."),0.5f,2.5f,0.05f,()=>(float)s.Brightness,v=>s.Brightness=v,Times);
             Slider(blast,L("VfxrGlow","Glow time"),L("VfxrGlowHint","How long a medium explosion glows; small ones less, big ones more."),0.3f,6,0.1f,()=>(float)s.GlowSeconds,v=>s.GlowSeconds=v,Sec);
             Slider(blast,L("VfxrEdgeGlow","Edge glow"),L("VfxrEdgeGlowHint","Glow gathered at the top and edges of the plume."),0,1,0.05f,()=>(float)s.EdgeGlow,v=>s.EdgeGlow=v,Pct);
+            Slider(blast,L("VfxrSoftLighting","Soft lighting"),L("VfxrSoftLightingHint","Softer, more natural light and shade on fire and smoke. 0: the old lighting."),0,1,0.05f,()=>(float)s.SoftLighting,v=>s.SoftLighting=v,Pct);
             Slider(blast,L("VfxrOpacity","Smoke opacity"),"",0.1f,2,0.05f,()=>(float)s.SmokeOpacity,v=>s.SmokeOpacity=v,Times);
             Slider(blast,L("VfxrHalfLife","Smoke half-life"),L("VfxrHalfLifeHint","After the glow, the smoke fades by half this often."),0.5f,30,0.5f,()=>(float)s.SmokeHalfLife,v=>s.SmokeHalfLife=v,Sec);
             Slider(blast,L("VfxrMaxSmoke","Longest smoke"),"",5,180,5,()=>(float)s.SmokeMaxSeconds,v=>s.SmokeMaxSeconds=v,Sec);

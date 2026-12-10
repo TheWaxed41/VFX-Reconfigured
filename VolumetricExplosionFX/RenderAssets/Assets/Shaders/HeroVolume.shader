@@ -30,7 +30,7 @@ Shader "VolumetricExplosionFX/HeroVolume"
         _Dust ("Colour of the body's dust", Vector) = (0.62,0.56,0.46,0)
         _Look0 ("Look: shape, turbulence, temperature gradient, flame heat", Vector) = (1,0,0,0)
         _Look1 ("Look: smoke opacity, soot darkness", Vector) = (1,0,0,0)
-        _Reconf ("VFX Reconfigured: edge glow (x)", Vector) = (0,0,0,0)
+        _Reconf ("VFX Reconfigured: edge glow (x), brightness (y), flame tint (z), soft lighting (w)", Vector) = (0,0,0,0)
         _Steps ("March steps across the burning region", Float) = 32
         _NoiseTex ("Original tileable noise", 3D) = "" {}
         _FireSimGround ("Baked fireball on the ground", 3D) = "" {}
@@ -104,6 +104,20 @@ Shader "VolumetricExplosionFX/HeroVolume"
             // a thin edge seen against the sun lights up. 1 seen side-on, about 1 with the sun behind the camera, capped at 4.
             float HG(float g,float c) { return (1-g*g)/pow(max(1+g*g-2*g*c,1e-4),1.5); }
             float Phase(float c) { return min((0.75*HG(0.55,c)+0.25*HG(-0.2,c))/0.578,4); }
+            // VFX Reconfigured 0.14, the softer lighting (_Reconf.w: 0 as before, 1 fully), after Ishiaki's Volumetric
+            // Explosions (CC BY 4.0; its volume shader's walk): smoke shows the square root of the light on it, not the
+            // light itself, so its shade is lifted and its brightest light held back: deep but never black shadows, sunlit
+            // tops that do not burn out, soft grey billows; and in the dark a smoke cloud still shows by the little light
+            // there is. (Light as so much of a lit side-on point's; a short toe keeps black what has no light at all.)
+            float LightK() { return saturate(_Reconf.w); }
+            float3 Tone(float3 lit,float3 albedo)
+            {
+                [branch] if(LightK()<=0.001) return lit;
+                float3 a=max(albedo,0.02), L=max(lit,0)/a;
+                return lerp(lit,a*(sqrt(L+0.0025)-0.05)*1.05,LightK());
+            }
+            // How deep in a cleft between billows the last FireballSim sample was (0 on a billow's top, 1 deep down).
+            static float gCleft=0;
             #endif
             struct v2f { float4 vertex:SV_POSITION; float3 world:TEXCOORD0; float4 screen:TEXCOORD1; };
             v2f vert(float4 vertex:POSITION)
@@ -582,11 +596,17 @@ Shader "VolumetricExplosionFX/HeroVolume"
                 float3 qd=p/max(billR,1e-3)*0.8+Seed()*0.051+float3(0.013,-0.06,0.011)*_Context.z*(_Nuke.x>0.5?0.15:1);
                 float lumpy=(1-saturate(gas*1.2))*smoothstep(0.25,0.75,1-heat)*saturate(turb);
                 float bill=0.5;
+                #ifdef VEFX_SIM
+                gCleft=0;
+                #endif
                 [branch] if(lumpy>0.02)
                 {
                     bill=saturate((N(qd).r-0.38)/0.35);   // the billow channel spans about 0.38-0.73: stretched to 0-1
                     if(_Nuke.x>0.5) bill=saturate(bill*0.68+saturate((N(qd*2.3+3.7).r-0.38)/0.35)*0.32);
                     density*=saturate(1-lumpy*(0.7-bill)*1.8);
+                    #ifdef VEFX_SIM
+                    gCleft=saturate(lumpy*(0.62-bill)*2.2);
+                    #endif
                 }
                 #ifdef VEFX_SIM
                 // The ripe nuclear cap takes over from the stretched simulation (see NukeCap).
@@ -954,7 +974,7 @@ Shader "VolumetricExplosionFX/HeroVolume"
                         float hd=dot(hc,hc)/(hr*hr); float halo=exp(-hd*3.2)*smoothstep(4.0,1.5,hd)*_Fire.y*_Fire.y*faces;
                         #ifdef VEFX_SIM
                         halo*=saturate((0.95-length(p))/0.25)*(1-0.5*_Motion.y)*_SimFlame.x;   // round, never cut by the box; less for white (and hydrogen) flames
-                        halo*=lerp(1,0.35,daylit);   // by day the air around a fireball hardly glows (it read as a foggy glare)
+                        halo*=lerp(1,lerp(0.35,0.6,LightK()),daylit);   // by day the air around a fireball hardly glows (it read as a foggy glare); 0.14: a soft glow by day too
                         #endif
                         emis+=(1-acc.a)*Chroma(0.2+0.3*_Fire.y)*halo*(0.09+0.2*_Context.y)*h*dl/hr;
                     }
@@ -993,7 +1013,8 @@ Shader "VolumetricExplosionFX/HeroVolume"
                             // Cooled soot smoke is very opaque: the eye sees only its first metres, so its billows read sharp
                             // instead of being averaged through a thick translucent layer (soft, cotton-wool look).
                             // Thin wisps stay translucent.
-                            extinction*=1+1.6*smoothstep(0.3,0.8,1-heat)*smoothstep(0.3,0.75,f.x)*(_Nuke.x>0.5?0.2:1);
+                            // (0.14: a little less so: the fire glows orange through the smoke that rolls over it)
+                            extinction*=1+1.6*lerp(1,0.55,LightK())*smoothstep(0.3,0.8,1-heat)*smoothstep(0.3,0.75,f.x)*(_Nuke.x>0.5?0.2:1);
                             // A hydrogen flame is nearly clear: the burning gas hardly hides what is behind it.
                             extinction*=lerp(1,0.3+0.7*_SimFlame.x,saturate(f.y*2.5));
                             float alpha=1-exp(-extinction*h*dl);
@@ -1021,6 +1042,8 @@ Shader "VolumetricExplosionFX/HeroVolume"
                                 albedo=lerp(albedo,min(_SmokeMix.rgb*1.2,0.85),patch*_SmokeMix.w*(1-saturate(f.y*2)));
                                 albedo*=1+0.25*_SmokeMix.w*saturate(p.y*0.8+0.2);
                             }
+                            // 0.14: thinned out, dark smoke looks paler (a grey haze round a black cloud, not a black fringe).
+                            albedo=lerp(albedo,max(albedo,float3(0.42,0.41,0.4)),LightK()*0.6*(1-smoothstep(0.1,0.6,f.x))*(1-saturate(f.y*2)));
                             // Pale smoke (aluminium oxide), dust and steam scatter light many times, so their shadows stay
                             // luminous; soot absorbs most of it, so sooty smoke keeps deep, dark shadows.
                             float pale=saturate((dot(_Smoke.rgb,0.3333)-0.45)*3)*(1-f.z*_Look1.y);
@@ -1031,9 +1054,15 @@ Shader "VolumetricExplosionFX/HeroVolume"
                             float sunVis=(direct*phase+ms*exp(-0.3*od)*lerp(1,phase,0.3)+ms*ms*exp(-0.1*od))/(1+ms+ms*ms);
                             // The other copies' shadow (spheres, coarse) only darkens the light softly: the march does the detail.
                             float sun=_SunColor.a*(0.06+1.18*sunVis)*lerp(0.45,1,sunT);
+                            // 0.14: down in the clefts between billows less light of any kind gets in (Volumetric Explosions).
+                            float cleft=gCleft*LightK();
+                            sun*=1-0.3*(1+pale)*cleft;
                             // White (solid propellant) flames: only the hottest core glows, the rest is lit white smoke.
                             float glowShare=smoothstep(0.42+0.12*_Motion.y,0.68+0.14*_Motion.y,f.y);
                             float3 sky=float3(0.72,0.8,0.95)*max(_LightDirection.w,0.22*_SunColor.a)*lerp(0.45,1,skyT)*(0.6+0.4*exp(-0.5*od));
+                            // 0.14: the open sky lights a cloud's top more than its underside, and its clefts least: its shaded
+                            // side shows every billow instead of one flat dark shape.
+                            sky*=lerp(1,0.7+0.5*saturate((p.y-_L0.y)/max(_L0.w,1e-4)*0.8+0.5),LightK())*(1-0.55*cleft);
                             // Sunlit ground under a ground blast lights the underside of the cloud (warm, from below).
                             float3 bounce=0;
                             if(_Context.x>0.5&&_Context.x<1.5)
@@ -1041,6 +1070,10 @@ Shader "VolumetricExplosionFX/HeroVolume"
                             // The flames light the smoke that wraps them: strongest right beside the fire (local temperature),
                             // a little through the whole cloud while it is hot. Smoke far from the flames stays black.
                             float3 inner=Chroma(0.5)*(1-f.y)*(0.08*heat*heat+2.0*heat*smoothstep(0.08,0.36,f.y))*(_Context.x>1.5?0.25:1)*(1-0.65*_Motion.y);
+                            // 0.14: a big fire's light on the smoke beside it is many times the sun's: the smoke wrapping a hot
+                            // fireball glows orange by day too, and far further into the cloud.
+                            inner*=1+0.8*LightK();
+                            inner+=Chroma(0.45)*0.35*LightK()*heat*heat*smoothstep(0.02,0.2,f.y)*(1-f.y)*(_Context.x>1.5?0.25:1)*(1-0.65*_Motion.y);
                             // In full sun even black smoke shows its billows: its sunlit side reads dark grey-brown, its shadowed
                             // side near black. Sunlight sees at least this much albedo (same tint), the sky and fires do not.
                             float3 sunAlbedo=max(albedo,albedo/max(dot(albedo,0.3333),1e-3)*0.17);
@@ -1063,7 +1096,8 @@ Shader "VolumetricExplosionFX/HeroVolume"
                             // Burning aluminium (solid propellant) glows yellow-white through its white smoke, not red (pink).
                             glowT=lerp(glowT,saturate(glowT*1.25+0.12),saturate((dot(_Smoke.rgb,0.3333)-0.45)*3));
                             // Flames facing the sun read a little brighter: relief, without a hard terminator.
-                            float3 e=Glow(glowT)*(1-0.92*f.z)*lerp(0.62,1.22,saturate(exp(-0.45*od)*1.1))*Bright();
+                            // (0.14: hot soot glows (in a fuel fire it is what gives the light): less dimmed by it while the gas is hot)
+                            float3 e=Glow(glowT)*(1-0.92*f.z*lerp(1,0.65,LightK()*smoothstep(0.3,0.75,heat)))*lerp(0.62,1.22,saturate(exp(-0.45*od)*1.1))*Bright();
                             // A hydrogen flame is faint (a pale pinkish orange, not a white-hot ball).
                             e*=_SimFlame.x;
                             // By day the dull red of cooling soot is lost against the sunlit smoke; only real flame shows. At
@@ -1085,6 +1119,7 @@ Shader "VolumetricExplosionFX/HeroVolume"
                             // The ionised air of a nuclear cloud glows a deep red-violet for tens of seconds: lost in daylight,
                             // it is what keeps the mushroom visible at night.
                             if(_Nuke.x>1.001) e+=float3(0.55,0.13,0.22)*(_Nuke.x-1)*saturate(f.x*1.5)*(1-0.85*daylit)*0.7*(0.5+N(p*3+Seed()*0.01).r);
+                            lit=Tone(lit,sunAlbedo);   // (against what the sun sees: black smoke keeps its grey sunlit tops)
                             float wgt=(1-acc.a)*alpha;
                             float litK=lerp(1-saturate(f.y*2.5),1-glowShare,pale);
                             acc.rgb+=wgt*lit*litK; emis+=wgt*e; acc.a+=wgt;
@@ -1185,7 +1220,11 @@ Shader "VolumetricExplosionFX/HeroVolume"
                             // A nuclear stem is a column: lit on the side facing the sun, in shade on the other.
                             if(_Nuke.x>0.5&&m.y>m.x) n=normalize(float3(p.x-_NukeStem.x,0.15,p.z-_NukeStem.y)+1e-5);
                             #endif
+                            #ifdef VEFX_SIM
+                            acc=Over(acc,float4(Tone(albedo*Lighting(n,dn,p,1),albedo)*alpha,alpha));
+                            #else
                             acc=Over(acc,float4(albedo*Lighting(n,dn,p,1)*alpha,alpha));
+                            #endif
                         }
                     }
                     #ifdef VEFX_SIM
@@ -1196,7 +1235,14 @@ Shader "VolumetricExplosionFX/HeroVolume"
                 if(pend0) acc=Over(acc,ShellCrossing(o+d*t0,rsl,path,dn,soft0));
                 if(pendc) { float4 core=CoreLayer(cb2,cp,coreVisible); emis+=(1-acc.a)*core.rgb; acc.a+=(1-acc.a)*core.a; }
                 if(pend1) acc=Over(acc,ShellCrossing(o+d*t1,rsl,path,dn,soft1));
-                return Aerial(float4(acc.rgb+Expose(emis),acc.a),i.world);
+                float3 shown=Expose(emis);
+                #ifdef VEFX_SIM
+                // 0.14: a camera's shoulder: light too strong for the picture goes over to white, not to its strongest
+                // colour (the fireball's heart pale yellow-white, not orange-yellow), as Volumetric Explosions' does.
+                float top=max(emis.r,max(emis.g,emis.b));
+                shown=lerp(shown,max(shown.r,max(shown.g,shown.b)),LightK()*0.6*saturate((top-1.2)*0.35));
+                #endif
+                return Aerial(float4(acc.rgb+shown,acc.a),i.world);
             }
             #ifdef VEFX_SIM
             // 1.1: the colour, and in a second target the eye depth of the cloud's opaque front weighted by its coverage

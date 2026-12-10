@@ -41,6 +41,7 @@ namespace VolumetricExplosionFX.Core
         public static double SmokeHalfLife(FxPlan plan) => plan != null && plan.Warhead == WarheadKind.Nuke ? S.NukeSmokeHalfLife : S.SmokeHalfLife;
         public static double SmokeOpacity => S.SmokeOpacity;
         public static double EdgeGlow => S.EdgeGlow;
+        public static double SoftLighting => S.SoftLighting;
 
         /// <summary>How much of the fire's glow is left at this real age (1 until 40% of the glow time, 0 at its end).</summary>
         public static double GlowLeft(FxPlan plan, double realAge)
