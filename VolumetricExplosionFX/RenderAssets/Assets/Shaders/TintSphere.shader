@@ -10,6 +10,9 @@ Shader "VolumetricExplosionFX/TintSphere"
     //    and the antimatter looks want violet or green fire): inside a vertical capsule round the blast, warm bright pixels
     //    (fire) take a new hue at the same brightness, and grey ones (smoke) are tinted. It reads a copy of the finished
     //    image (_VefxRecolourSrc), after the image effects, where that mod's simulated smoke is drawn (LensPass).
+    //  - pass 3 (VFX Reconfigured 0.15, EffectsApi 4) is a glowing volume (EffectsApi.GlowVolume; FFW's Stone Burner): a
+    //    soft-edged capsule from A to B whose radius runs from A's to B's (one point: a sphere), its light added along
+    //    the view ray through it (marched, cut by the scene's depth), with a brighter core on its axis.
     Properties
     {
         _TsSphere ("Centre (world), radius (m)", Vector) = (0,0,0,100)
@@ -19,6 +22,10 @@ Shader "VolumetricExplosionFX/TintSphere"
         _RcB ("Recolour: capsule top (world), smoke tint strength", Vector) = (0,100,0,0)
         _RcFire ("Recolour: fire colour, strength", Vector) = (0.6,0.45,1,1)
         _RcSmoke ("Recolour: smoke colour", Vector) = (0.1,0.26,0.08,0)
+        _GvA ("Volume: end A (world), radius (m)", Vector) = (0,0,0,100)
+        _GvB ("Volume: end B (world), radius (m)", Vector) = (0,0,0,100)
+        _GvCol ("Volume: colour, brightness", Vector) = (0.3,0.6,1,1)
+        _GvCore ("Volume: core colour, core share of the radius", Vector) = (0.9,0.95,1,0.3)
     }
     SubShader
     {
@@ -162,6 +169,63 @@ Shader "VolumetricExplosionFX/TintSphere"
                 float3 smoke=_RcSmoke.rgb/max(dot(_RcSmoke.rgb,L),1e-3);
                 c=lerp(c,smoke*lum,saturate((1-saturate(sat*3))*w*_RcB.w));
                 return float4(max(c,0),1);
+            }
+            ENDCG
+        }
+        Pass
+        {
+            // VFX Reconfigured 0.15: a glowing volume (see the top), added.
+            Cull Off ZWrite Off ZTest Always
+            Blend One One
+            CGPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma target 3.0
+            #pragma only_renderers d3d11 glcore metal
+            float4 _GvA, _GvB, _GvCol, _GvCore;
+            float4 frag(v2f i):SV_Target
+            {
+                float3 d=normalize(i.view);
+                float3 a=mul(UNITY_MATRIX_V,float4(_GvA.xyz,1)).xyz, b=mul(UNITY_MATRIX_V,float4(_GvB.xyz,1)).xyz;
+                float3 ab=b-a; float L=length(ab);
+                float3 u=L>1e-3?ab/L:float3(0,1,0);
+                float rA=max(_GvA.w,1e-3), rB=max(_GvB.w,1e-3), R=max(rA,rB)*1.6;
+                // Where the ray runs within R of the axis (an infinite cylinder) and within R of the ends (a slab).
+                float3 o=-a;                                   // the eye, from A
+                float ou=dot(o,u), du=dot(d,u);
+                float3 op=o-ou*u, dp=d-du*u;
+                float qa=dot(dp,dp), qb=2*dot(op,dp), qc=dot(op,op)-R*R;
+                float s0=-1e7, s1=1e7;
+                if(qa<1e-8) { if(qc>0) return 0; }
+                else
+                {
+                    float disc=qb*qb-4*qa*qc;
+                    if(disc<0) return 0;
+                    float sq=sqrt(disc);
+                    s0=(-qb-sq)/(2*qa); s1=(-qb+sq)/(2*qa);
+                }
+                if(abs(du)>1e-5) { float e0=(-R-ou)/du, e1=(L+R-ou)/du; s0=max(s0,min(e0,e1)); s1=min(s1,max(e0,e1)); }
+                else if(ou<-R||ou>L+R) return 0;
+                float eye=LinearEyeDepth(SAMPLE_DEPTH_TEXTURE_PROJ(_CameraDepthTexture,UNITY_PROJ_COORD(i.screen)));
+                float scene=min(eye/max(-d.z,1e-4),1e7);
+                s0=max(s0,0); s1=min(s1,scene);
+                if(s1<=s0) return 0;
+                // March it (jittered per pixel, so the steps don't band), adding light by density x path / radius.
+                const int N=40;
+                float ds=(s1-s0)/N;
+                float jit=frac(sin(dot(i.pos.xy,float2(12.9898,78.233)))*43758.5453);
+                float cs=max(_GvCore.w,0.02), glow=0, core=0;
+                for(int k=0;k<N;k++)
+                {
+                    float3 p=o+(s0+(k+jit)*ds)*d;
+                    float t=L>1e-3?saturate(dot(p,u)/L):0;
+                    float r=lerp(rA,rB,t);
+                    float q=length(p-u*(t*L))/r;
+                    glow+=exp(-3*q*q)*ds/r;
+                    core+=exp(-3*q*q/(cs*cs))*ds/(r*cs);
+                }
+                float3 c=_GvCol.rgb*(1-exp(-0.8*glow))+_GvCore.rgb*(1-exp(-0.8*core));
+                return float4(max(c*_GvCol.w,0),0);
             }
             ENDCG
         }

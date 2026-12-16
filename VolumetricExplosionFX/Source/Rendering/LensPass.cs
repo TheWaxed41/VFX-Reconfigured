@@ -20,6 +20,18 @@ namespace VolumetricExplosionFX.Rendering
         static int tintFrame=-1;
         internal static Material TintMaterial;
         static readonly int TsSphereId=Shader.PropertyToID("_TsSphere"), TsTintId=Shader.PropertyToID("_TsTint"), TsEdgeId=Shader.PropertyToID("_TsEdge");
+        // VFX Reconfigured 0.15: glowing volumes (TintSphere.shader pass 3), for other mods (EffectsApi.GlowVolume).
+        internal struct Volume { public Vector4 A, B, Colour, Core; }
+        static readonly List<Volume> volumes=new List<Volume>();
+        static int volumeFrame=-1;
+        static readonly int GvAId=Shader.PropertyToID("_GvA"), GvBId=Shader.PropertyToID("_GvB"), GvColId=Shader.PropertyToID("_GvCol"), GvCoreId=Shader.PropertyToID("_GvCore");
+        /// <summary>The loaded bundle's TintSphere has the volume pass (a bundle built before 0.15.0 has not).</summary>
+        internal static bool CanVolume { get { return TintMaterial!=null&&TintMaterial.passCount>3; } }
+        internal static void RegisterVolume(Volume v)
+        {
+            if(Time.frameCount!=volumeFrame) { volumes.Clear(); volumeFrame=Time.frameCount; }
+            volumes.Add(v);
+        }
         internal static void RegisterTint(Tint tint)
         {
             if(Time.frameCount!=tintFrame) { tints.Clear(); tintFrame=Time.frameCount; }
@@ -109,7 +121,8 @@ namespace VolumetricExplosionFX.Rendering
             bool anyLens=Material!=null&&listFrame==Time.frameCount&&lenses.Count>0;
             bool anyGlow=GlowMaterial!=null&&glowFrame==Time.frameCount&&glows.Count>0;
             bool anyTint=TintMaterial!=null&&tintFrame==Time.frameCount&&tints.Count>0;
-            bool any=anyLens||anyGlow||anyTint;
+            bool anyVolume=CanVolume&&volumeFrame==Time.frameCount&&volumes.Count>0;
+            bool any=anyLens||anyGlow||anyTint||anyVolume;
             if(!any) { if(buffer!=null) buffer.Clear(); return; }
             if(buffer==null) buffer=new CommandBuffer { name="VFXR gravitational lens" };
             if(attached!=cam)
@@ -125,7 +138,7 @@ namespace VolumetricExplosionFX.Rendering
             }
             Quad();
             buffer.Clear();
-            if(anyGlow||anyTint)
+            if(anyGlow||anyTint||anyVolume)
             {
                 // (the buffers before this one may have left a full-screen projection and another target)
                 buffer.SetRenderTarget(BuiltinRenderTextureType.CameraTarget);
@@ -140,6 +153,14 @@ namespace VolumetricExplosionFX.Rendering
                     block.SetVector(TsTintId,t.Colour); block.SetVector(TsEdgeId,t.Edge);
                     buffer.DrawMesh(quad,Matrix4x4.identity,TintMaterial,0,0,block);
                     buffer.DrawMesh(quad,Matrix4x4.identity,TintMaterial,0,1,block);
+                }
+            // Glowing volumes, added (before the flashes).
+            if(anyVolume)
+                for(int i=0;i<volumes.Count;i++)
+                {
+                    Volume v=volumes[i];
+                    block.Clear(); block.SetVector(GvAId,v.A); block.SetVector(GvBId,v.B); block.SetVector(GvColId,v.Colour); block.SetVector(GvCoreId,v.Core);
+                    buffer.DrawMesh(quad,Matrix4x4.identity,TintMaterial,0,3,block);
                 }
             if(anyGlow)
                 for(int i=0;i<glows.Count;i++)
@@ -173,7 +194,7 @@ namespace VolumetricExplosionFX.Rendering
             if(after!=null) { after.Release(); after=null; }
             recolours.Clear();
             if(quad!=null) { Object.Destroy(quad); quad=null; }
-            lenses.Clear(); glows.Clear(); tints.Clear(); Material=null; GlowMaterial=null; TintMaterial=null;
+            lenses.Clear(); glows.Clear(); tints.Clear(); volumes.Clear(); Material=null; GlowMaterial=null; TintMaterial=null;
         }
     }
 }

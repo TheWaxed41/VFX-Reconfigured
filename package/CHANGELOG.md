@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.15.0
+- For other mods: **glowing volumes** (EffectsApi version 4, `GlowVolume`). A soft-edged glowing capsule or sphere,
+  drawn in 3D: its light is added along every view ray through it, so it looks the same from every side, things in
+  front of it hide it, and things inside it are lit up within it. Far Future Weaponry's Stone Burner uses it for its
+  blast and its column of light.
+- Needs the new shader bundle: with an older one, nothing changes (Far Future Weaponry draws its own flat effect).
+
 ## 0.14.0
 - **Softer, more natural lighting of fireballs and smoke**, after Ishiaki's Volumetric Explosions (CC BY 4.0):
   - Smoke shows the square root of the light on it: shadows are lifted (deep, never black), sunlit tops don't burn out,

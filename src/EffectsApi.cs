@@ -24,7 +24,7 @@ namespace VFXReconfigured
         /// 3: TintSphere (a sphere tinting what's inside it, with a visible edge), TimeScale (explosions in a zone slowed
         /// or stopped).
         /// </summary>
-        public const int Version = 3;
+        public const int Version = 4;
 
         /// <summary>
         /// A gravitational lens for this frame: the world behind it bent into an Einstein ring round a black core.
@@ -77,6 +77,24 @@ namespace VFXReconfigured
                 Centre = centre, Radius = radius,
                 Colour = new Vector4(tint.r, tint.g, tint.b, Mathf.Clamp01(strength)),
                 Edge = new Vector4(edge.r, edge.g, edge.b, Mathf.Max(0, edgeStrength))
+            });
+            return true;
+        }
+
+        /// <summary>
+        /// A glowing volume for this frame (version 4, 0.15.0): a soft-edged capsule from <paramref name="a"/> to
+        /// <paramref name="b"/> (the same point: a sphere) whose radius runs from radiusA to radiusB, its light added along
+        /// every view ray through it and hidden by what stands in front, with a brighter core along its axis.
+        /// brightness: 1 bright, 3+ blinding; coreShare 0-1: the core's width as a share of the radius. False (nothing drawn)
+        /// with a shader bundle built before 0.15.0.
+        /// </summary>
+        public static bool GlowVolume(Vector3 a, Vector3 b, float radiusA, float radiusB, Color colour, float brightness, Color core, float coreShare)
+        {
+            if (!LensPass.CanVolume || brightness <= 0.003f || (radiusA <= 0 && radiusB <= 0)) return false;
+            LensPass.RegisterVolume(new LensPass.Volume
+            {
+                A = new Vector4(a.x, a.y, a.z, Mathf.Max(radiusA, 0.01f)), B = new Vector4(b.x, b.y, b.z, Mathf.Max(radiusB, 0.01f)),
+                Colour = new Vector4(colour.r, colour.g, colour.b, brightness), Core = new Vector4(core.r, core.g, core.b, Mathf.Clamp01(coreShare))
             });
             return true;
         }
