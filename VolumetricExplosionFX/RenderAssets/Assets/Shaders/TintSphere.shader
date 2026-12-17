@@ -12,7 +12,8 @@ Shader "VolumetricExplosionFX/TintSphere"
     //    image (_VefxRecolourSrc), after the image effects, where that mod's simulated smoke is drawn (LensPass).
     //  - pass 3 (VFX Reconfigured 0.15, EffectsApi 4) is a glowing volume (EffectsApi.GlowVolume; FFW's Stone Burner): a
     //    soft-edged capsule from A to B whose radius runs from A's to B's (one point: a sphere), its light added along
-    //    the view ray through it (marched, cut by the scene's depth), with a brighter core on its axis.
+    //    the view ray through it (marched; past the scene's depth it dies away over a third of the radius), with a
+    //    brighter core on its axis.
     Properties
     {
         _TsSphere ("Centre (world), radius (m)", Vector) = (0,0,0,100)
@@ -208,7 +209,9 @@ Shader "VolumetricExplosionFX/TintSphere"
                 else if(ou<-R||ou>L+R) return 0;
                 float eye=LinearEyeDepth(SAMPLE_DEPTH_TEXTURE_PROJ(_CameraDepthTexture,UNITY_PROJ_COORD(i.screen)));
                 float scene=min(eye/max(-d.z,1e-4),1e7);
-                s0=max(s0,0); s1=min(s1,scene);
+                // (0.15.1) Not cut dead at the scene's depth: past a surface (water, the ground, a craft) the light dies away
+                // over a third of the radius, so a beam sinks into the sea or the ground instead of ending in a flat edge.
+                s0=max(s0,0); s1=min(s1,scene+0.6*R);
                 if(s1<=s0) return 0;
                 // March it (jittered per pixel, so the steps don't band), adding light by density x path / radius.
                 const int N=40;
@@ -221,8 +224,9 @@ Shader "VolumetricExplosionFX/TintSphere"
                     float t=L>1e-3?saturate(dot(p,u)/L):0;
                     float r=lerp(rA,rB,t);
                     float q=length(p-u*(t*L))/r;
-                    glow+=exp(-3*q*q)*ds/r;
-                    core+=exp(-3*q*q/(cs*cs))*ds/(r*cs);
+                    float hid=exp(-max(0,s0+(k+jit)*ds-scene)/(0.33*r));
+                    glow+=hid*exp(-3*q*q)*ds/r;
+                    core+=hid*exp(-3*q*q/(cs*cs))*ds/(r*cs);
                 }
                 float3 c=_GvCol.rgb*(1-exp(-0.8*glow))+_GvCore.rgb*(1-exp(-0.8*core));
                 return float4(max(c*_GvCol.w,0),0);

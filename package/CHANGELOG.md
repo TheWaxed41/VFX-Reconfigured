@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.15.1
+- Glowing volumes are no longer cut off dead where they meet the ground, the sea or a craft: past a surface their
+  light dies away over a short distance, so a beam of light sinks into the water instead of ending in a flat edge.
+- Needs the shader bundle rebuilt.
+
 ## 0.15.0
 - For other mods: **glowing volumes** (EffectsApi version 4, `GlowVolume`). A soft-edged glowing capsule or sphere,
   drawn in 3D: its light is added along every view ray through it, so it looks the same from every side, things in
