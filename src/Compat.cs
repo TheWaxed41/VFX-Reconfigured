@@ -24,6 +24,9 @@ namespace VFXReconfigured
         static Type veExhaust;
         static bool burningFailed;
         static bool veFound, smokeFound, nukeFailed;
+        static bool bdnFound;
+        static PropertyInfo bdnCurrent;
+        static FieldInfo bdnEnabled;
 
         static void Look()
         {
@@ -51,6 +54,14 @@ namespace VFXReconfigured
                             veExhaust=a.assembly.GetType("VolumetricExplosions.Exhaust");
                             if(veExhaust!=null) veBurning=sources.GetMethod("Burning",S,null,new[]{veExhaust.MakeByRefType()},null);
                         }
+                    }
+                    else if(a.name=="BDNukes")
+                    {
+                        // (0.16.0) CRsquared64's BDNukes draws BDArmory's nuclear explosions itself (its cinematic cloud)
+                        bdnFound=true;
+                        Type settings=a.assembly.GetType("BDNukes.NukeSettings");
+                        const BindingFlags S=BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.Static;
+                        if(settings!=null) { bdnCurrent=settings.GetProperty("Current",S); bdnEnabled=settings.GetField("enabled",BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.Instance); }
                     }
                     else if(a.name=="RocketSmoke")
                     {
@@ -96,6 +107,26 @@ namespace VFXReconfigured
 
         /// <summary>Volumetric Explosions draws BD Armory's nukes and its other effects ("armory").</summary>
         public static bool VolumetricExplosionsArmoryFx { get { return VolumetricExplosions&&Read(veArmory,true); } }
+
+        /// <summary>
+        /// (0.16.0) BDNukes is installed and switched on: it draws BDArmory's nuclear explosions, so VFX Reconfigured leaves
+        /// them to it, except a weapon another mod tagged with a look (EffectsApi.SetPartLook: Far Future Weaponry's
+        /// antimatter and mushroom looks, which it tags "none" in space, where BDNukes draws them too).
+        /// </summary>
+        public static bool BDNukes
+        {
+            get
+            {
+                Look();
+                if(!bdnFound) return false;
+                try
+                {
+                    object s=bdnCurrent!=null?bdnCurrent.GetValue(null,null):null;
+                    return s==null||bdnEnabled==null||!(bdnEnabled.GetValue(s) is bool)||(bool)bdnEnabled.GetValue(s);
+                }
+                catch(Exception) { return true; }
+            }
+        }
 
         /// <summary>Volumetric Explosions' Sources.Level (0: not installed, or too old to say).</summary>
         public static int Level

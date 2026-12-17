@@ -614,6 +614,8 @@ namespace VolumetricExplosionFX.Ksp
                 // VFX Reconfigured: a weapon another mod tagged (EffectsApi.SetPartLook): "none" is drawn by that mod.
                 string look=VFXReconfigured.EffectsApi.LookNear(d.Position,d.Info.Kind==WarheadKind.Nuke?250f:40f);
                 if(look=="none") { outcome="drawn by another mod (EffectsApi look none)"; return true; }
+                // VFX Reconfigured 0.16: BDNukes draws BDArmory's nukes (its own cloud); only a tagged weapon's look stays ours.
+                if(d.Info.Kind==WarheadKind.Nuke&&string.IsNullOrEmpty(look)&&VFXReconfigured.Compat.BDNukes) { outcome="drawn by BDNukes"; return true; }
                 // VFX Reconfigured 0.12: alongside Volumetric Explosions the blast is its own (or BDArmory's, as its settings say);
                 // the antimatter look adds only its glow.
                 bool alongside=Alongside;

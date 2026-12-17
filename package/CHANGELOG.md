@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.16.0
+- With BDNukes installed and switched on, BD Armory's nukes are left to it (its own cloud), except a weapon another
+  mod tagged with a look (EffectsApi.SetPartLook; Far Future Weaponry tags its antimatter and mushroom looks "none" in
+  space, where BDNukes draws them too). Compat.BDNukes reads its NukeSettings.Current.enabled.
+
 ## 0.15.1
 - Glowing volumes are no longer cut off dead where they meet the ground, the sea or a craft: past a surface their
   light dies away over a short distance, so a beam of light sinks into the water instead of ending in a flat edge.

@@ -1,4 +1,4 @@
-# Volumetric FX Reconfigured 0.15.1
+# Volumetric FX Reconfigured 0.16.0
 
 Volumetric explosions, fire, smoke and wreckage, and volumetric engine dust and steam, for Kerbal Space Program
 1.12.5, in one mod. Based on **Volumetric Explosion FX** 1.1.1 and **Volumetric Ground FX** 1.1.0 by Warnix (both MIT),
@@ -57,6 +57,9 @@ Windows (DirectX 11). One toolbar button opens the settings, in flight and at th
   nuclear explosion. `Configs/VolumetricExplosions.cfg` tells it what antimatter, lithium and salt water burn as.
   Antimatter's fire in that mod's blasts is recoloured violet, and Far Future Weaponry's Mushroom Bomb's fire green
   and its smoke dark green (with a green fire left burning at ground zero).
+- With [BDNukes](https://github.com/CRsquared64/BDNukes) installed and switched on, it draws BD Armory's nukes and
+  this mod leaves them to it, except a weapon another mod gives its own look (Far Future Weaponry's antimatter and
+  Mushroom Bomb blasts in air).
 - With [Rocket Smoke](https://github.com/IshiakiZ/ksp-rocket-smoke) too, the launch pad's cloud and steam are its own;
   this mod's engine dust stays everywhere else.
 
