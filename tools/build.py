@@ -56,6 +56,11 @@ def main():
     out.mkdir(exist_ok=True)
     refs = [managed / f'{n}.dll' for n in ['mscorlib', 'System', 'System.Core', 'System.Xml', 'Assembly-CSharp', 'Assembly-CSharp-firstpass']]
     refs += sorted(managed.glob('UnityEngine*.dll'))
+    # KSP Retooled (a newer Unity) ships netstandard.dll in Managed; its UnityEngine assemblies need it referenced
+    # (otherwise CS0012 'Object/Enum/ValueType ... netstandard 2.1'). Releases are built on stock KSP 1.12.5.
+    if (managed / 'netstandard.dll').exists():
+        refs.append(managed / 'netstandard.dll')
+        print(f'Note: building against {managed}, which has netstandard.dll (not stock KSP 1.12.5); release builds should use stock.')
     args = [dotnet, str(csc), '/noconfig', '/nostdlib+', '/nologo', '/langversion:9.0', '/target:library', '/optimize+',
             '/deterministic+', '/nowarn:1591', f'/out:{out / (NAME + ".dll")}']
     args += [f'/reference:{r}' for r in refs]
