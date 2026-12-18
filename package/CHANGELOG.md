@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.0
+- VEFX's and VGFX's own toolbar buttons are hidden: all their settings are in this addon's window (setting: Explosion
+  Effects > Window; switched off, they come back at the next scene).
+- Antimatter's violet (and the Mushroom Bomb's green) now covers the whole explosion: the recolour follows VEFX's own
+  explosion and takes its size from it (it covered only the middle; the rest stayed orange).
+- With BDNukes installed and switched on, VEFX's own explosion of a BDArmory nuke is taken away (it drew a ball of
+  smoke and a shockwave inside BDNukes' cloud), as VFX Reconfigured 0.16 did. Far Future Weaponry's antimatter and
+  mushroom looks in air keep VEFX's blast, recoloured.
+- A weapon tagged "none" by another mod (EffectsApi) gets no VEFX explosion again: that mod draws its own.
+
 ## 1.0.0
 VFX Reconfigured is now an **addon** to Volumetric Explosion FX and Volumetric Ground FX by Warnix, which must be
 installed. Until now it was both mods merged into one, reworked; VEFX and VGFX are now being improved upstream, and

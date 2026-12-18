@@ -31,6 +31,11 @@ namespace VFXReconfigured.Ksp
         internal static string Missing;   // the required mods not installed (null: both are)
         struct Pending { public ExtrasPlan Plan; public Vector3 Where, Up; public Vector3d Inertial, Surface; public bool OnSurface; public float Gravity; public CelestialBody Body; }
         readonly List<Pending> pending=new List<Pending>();
+        // 1.1.0: places where VEFX's own explosion is taken away for a few seconds (another mod draws its own there).
+        struct Zone { public Vector3 At; public float Radius, Until; public bool Nuclear; public string Why; }
+        readonly List<Zone> zones=new List<Zone>();
+        readonly List<VefxLive.Blast> live=new List<VefxLive.Blast>();
+        int vefxRemoved;
 
         void Start()
         {
@@ -84,7 +89,15 @@ namespace VFXReconfigured.Ksp
                 string look=EffectsApi.LookOf(part);
                 if(look=="none"&&(combat==null||combat.WillDetonate(part)!=true)) { EffectsApi.Forget(part); look=null; }
                 if(look!=null) EffectsApi.PartDied(part,where);
-                if(look=="none"||!settings.Enabled) return;
+                if(look=="none")
+                {
+                    // (its warhead's explosion is VEFX's otherwise; a nuclear one can be spawned far from where it went off)
+                    WarheadInfo w; string weapon;
+                    bool nuclear=combat!=null&&combat.WarheadOf(part,out w,out weapon)&&w.Kind==WarheadKind.Nuke;
+                    Suppress(where,nuclear?2000:60,nuclear,"EffectsApi look none");
+                    return;
+                }
+                if(!settings.Enabled) return;
                 ExtrasPlan plan=Extras.ForPart(s,classifier,settings.ExoticFuels,settings.BatterySparks);
                 if(plan==null||!plan.Active) return;
                 Vector3 up=SnapshotReader.Vector(s.Environment.Up);
@@ -114,7 +127,11 @@ namespace VFXReconfigured.Ksp
                 Recolours.Tick();
                 if(settings.Structure!=structure&&pool.Quiet) Rebuild();
                 bool drawing=!(MapView.MapIsEnabled||TimeWarp.CurrentRate>4);
-                if(combat!=null) combat.SetActive(drawing&&settings.Enabled,false);
+                // (watching BDArmory even with the effects off: VEFX's explosions under BDNukes are still taken away)
+                if(combat!=null) combat.SetActive(drawing,false);
+                CombatBridge.Detonation d;
+                int n=0;
+                while(combat!=null&&n++<16&&combat.Next(out d)) Detonate(d);
                 if(TimeWarp.CurrentRate>4||!settings.Enabled) { pending.Clear(); pool.Clear(); return; }
                 if(MapView.MapIsEnabled) pending.Clear();
                 // (started here rather than in KSP's part callback: a crash's many parts in one frame)
@@ -125,20 +142,51 @@ namespace VFXReconfigured.Ksp
                     pool.Spawn(p.Plan,p.Where,p.Up,p.Inertial,p.Surface,p.OnSurface,p.Gravity,p.Body,++seed*2654435761u);
                 }
                 pending.RemoveRange(0,started);
-                CombatBridge.Detonation d;
-                int n=0;
-                while(combat!=null&&n++<16&&combat.Next(out d)) Detonate(d);
                 pool.Tick(Time.deltaTime);
             }
             catch(Exception ex) { Fail(ex); pending.Clear(); if(pool!=null) pool.Clear(); }
+        }
+        void Suppress(Vector3 at,float radius,bool nuclear,string why)
+        {
+            if(!VefxLive.Available) return;
+            zones.Add(new Zone { At=at, Radius=radius, Until=Time.time+4, Nuclear=nuclear, Why=why });
+        }
+        // After VEFX's Update (it starts its explosions there), before anything is drawn: VEFX's explosions started inside a
+        // zone are cleared the frame they appear.
+        void LateUpdate()
+        {
+            if(zones.Count==0) return;
+            try
+            {
+                float now=Time.time;
+                zones.RemoveAll(z=>now>=z.Until);
+                if(zones.Count==0) return;
+                VefxLive.Find(live);
+                for(int i=0;i<live.Count;i++)
+                    for(int k=0;k<zones.Count;k++)
+                    {
+                        Zone z=zones[k];
+                        if(live[i].Age>4.5f||(z.Nuclear&&!live[i].Nuclear)||(live[i].At-z.At).sqrMagnitude>z.Radius*z.Radius) continue;
+                        VefxLive.Clear(live[i].Slot); vefxRemoved++;
+                        if(vefxRemoved<=6) Debug.Log("[VFXR] VEFX's "+(live[i].Nuclear?"nuclear ":"")+"explosion "+Vector3.Distance(live[i].At,z.At).ToString("0")+" m from the blast taken away: "+z.Why);
+                        break;
+                    }
+            }
+            catch(Exception ex) { Fail(ex); zones.Clear(); }
         }
         // BDArmory set off a weapon: a tagged one gets its look's extras over VEFX's (or BDArmory's) blast.
         void Detonate(CombatBridge.Detonation d)
         {
             combatSeen++;
-            if(d.Hit||!settings.Enabled) return;
+            if(d.Hit) return;
             bool nuclear=d.Info.Kind==WarheadKind.Nuke;
             string look=EffectsApi.LookNear(d.Position,nuclear?250f:40f);
+            // 1.1.0: VEFX draws every BDArmory explosion; where another mod draws its own, VEFX's is taken away.
+            float fireball=(float)Extras.WarheadFireball(d.Info,Extras.Burnable(d.Info));
+            if(look=="none") { Suppress(d.Position,Mathf.Max(nuclear?2000:60,3*fireball),nuclear,"EffectsApi look none"); Note(d,"VEFX's explosion taken away (look none)"); return; }
+            if(nuclear&&string.IsNullOrEmpty(look)&&Upstream.BDNukesOn)
+            { Suppress(d.Position,Mathf.Max(2000,3*fireball),true,"drawn by BDNukes"); Note(d,"left to BDNukes (VEFX's explosion taken away)"); return; }
+            if(!settings.Enabled) return;
             if(look!="mushroom"&&look!="antimatter") return;
             CelestialBody body=FlightGlobals.currentMainBody;
             if(body==null) return;
@@ -238,6 +286,7 @@ namespace VFXReconfigured.Ksp
         {
             Vector3 by=(Vector3)shift;
             for(int i=0;i<pending.Count;i++) { Pending p=pending[i]; p.Where-=by; pending[i]=p; }
+            for(int i=0;i<zones.Count;i++) { Zone z=zones[i]; z.At-=by; zones[i]=z; }
             if(combat!=null) combat.Shift(by);
             Recolours.Shift(by);
             cache.Shift(SnapshotReader.Value(shift));
@@ -263,7 +312,7 @@ namespace VFXReconfigured.Ksp
             if(combat!=null) { try { combat.Dispose(); } catch(Exception ex) { Fail(ex); } combat=null; }
             if(pool!=null)
             {
-                Debug.Log("[VFXR] Flight: "+partExtras+" parts and "+lookExtras+" tagged weapons drew extras ("+pool.Spawned+" effects, "+recolours+" recolours); "+combatSeen+" combat explosions seen; "+failures+" errors.");
+                Debug.Log("[VFXR] Flight: "+partExtras+" parts and "+lookExtras+" tagged weapons drew extras ("+pool.Spawned+" effects, "+recolours+" recolours); "+combatSeen+" combat explosions seen; "+vefxRemoved+" of VEFX's explosions taken away; "+failures+" errors.");
                 try { pool.Dispose(); } catch(Exception ex) { Fail(ex); }
                 pool=null;
             }

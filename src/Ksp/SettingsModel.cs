@@ -100,6 +100,9 @@ namespace VFXReconfigured.Rendering
                 b.VefxToggle(blast,"Water",L("VfxrWater","Water impacts"),L("VfxrWaterHint","Spray, a water column and foam."));
                 b.VefxToggle(blast,"Burst",L("VfxrBursts","Bursts"),L("VfxrBurstsHint","Gas tanks and vapour."));
             }
+            Section(blast,L("VfxrWindowSection","Window"));
+            b.AddonToggle(blast,L("VfxrHideButtons","Hide VEFX and VGFX buttons"),L("VfxrHideButtonsHint","Their settings are all in this window. Switched off, their buttons come back at the next scene."),
+                ()=>s.HideOtherButtons,v=>s.HideOtherButtons=v);
             Section(blast,L("VfxrExotic","Exotic effects (VFX Reconfigured)"));
             b.AddonToggle(blast,L("VfxrExtras","Exotic effects"),L("VfxrExtrasHint","Drawn over the explosions. Off: none of the below."),()=>s.Enabled,v=>s.Enabled=v);
             b.AddonToggle(blast,L("VfxrExoticFuels","Exotic fuels"),L("VfxrExoticFuelsHint","Antimatter's glow, Graviolium's lens, burning lithium, nuclear salt water and fission pulse units, when installed."),

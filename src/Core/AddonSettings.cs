@@ -10,6 +10,7 @@ namespace VFXReconfigured.Core
         public bool Recolours=true;      // the violet of antimatter, the green of the mushroom look
         public bool Lighting=true;
         public bool Debug;
+        public bool HideOtherButtons=true;   // VEFX's and VGFX's own toolbar buttons taken off
         public int MaxLights=3, MaxEffects=12, ParticlesPerEffect=192;
         public double Distance=10000;
         public string Structure { get { return MaxEffects+"|"+ParticlesPerEffect; } }
@@ -20,7 +21,7 @@ namespace VFXReconfigured.Core
         }
         public void CopyFrom(AddonSettings o)
         {
-            Enabled=o.Enabled; ExoticFuels=o.ExoticFuels; BatterySparks=o.BatterySparks; Recolours=o.Recolours; Lighting=o.Lighting; Debug=o.Debug;
+            Enabled=o.Enabled; ExoticFuels=o.ExoticFuels; BatterySparks=o.BatterySparks; Recolours=o.Recolours; Lighting=o.Lighting; Debug=o.Debug; HideOtherButtons=o.HideOtherButtons;
             MaxLights=o.MaxLights; MaxEffects=o.MaxEffects; ParticlesPerEffect=o.ParticlesPerEffect; Distance=o.Distance;
         }
     }

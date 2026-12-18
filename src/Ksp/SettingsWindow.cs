@@ -131,8 +131,10 @@ namespace VFXReconfigured.Ksp
         }
         // The game's UI scale.
         static float Scale() { return Mathf.Clamp(GameSettings.UI_SCALE,0.5f,2.5f)*0.9f; }
+        float buttonsAt;
         protected void Update()
         {
+            if(AddonStore.Settings.HideOtherButtons&&Time.unscaledTime>=buttonsAt) { buttonsAt=Time.unscaledTime+0.5f; Upstream.HideButtons(); }
             if(panel==null) return;
             try
             {

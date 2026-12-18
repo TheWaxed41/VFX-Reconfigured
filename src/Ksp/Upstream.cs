@@ -1,6 +1,7 @@
 using System;
 using System.Reflection;
 using UnityEngine;
+using KSP.UI.Screens;
 namespace VFXReconfigured.Ksp
 {
     // VFX Reconfigured 1.0: the settings of the two mods it is an addon to, read and changed by reflection (neither is
@@ -23,6 +24,9 @@ namespace VFXReconfigured.Ksp
         static MethodInfo geNotify, geResetTuning;
         static PropertyInfo addonInstance; static MethodInfo clearMarks;
         static Type visualTuning;
+        static Type vefxWindow; static FieldInfo vefxButton, vgfxWindow, vgfxButton, vgfxVisible;
+        static PropertyInfo addonWindow;
+        static bool bdnLooked; static PropertyInfo bdnCurrent; static FieldInfo bdnEnabled; static bool bdnFound;
 
         static Assembly Find(string name)
         {
@@ -56,6 +60,8 @@ namespace VFXReconfigured.Ksp
                         PropertyInfo can=flight.GetProperty("CanTest",Static); vefxCanTest=can!=null?can.GetGetMethod(true):null;
                         vefxTest=flight.GetMethod("Test",Static,null,new[]{typeof(int)},null);
                     }
+                    vefxWindow=vefx.GetType("VolumetricExplosionFX.Ksp.SettingsWindow");
+                    if(vefxWindow!=null) vefxButton=vefxWindow.GetField("button",Instance);
                     if(vefxSettings==null) Debug.LogWarning("[VFXR] Volumetric Explosion FX found, but not its settings (SettingsStore.Settings): its rows are hidden.");
                 }
                 vgfx=Find(Core.Requirements.Vgfx);
@@ -70,7 +76,9 @@ namespace VFXReconfigured.Ksp
                     }
                     visualTuning=vgfx.GetType("GroundBlastFx.Contracts.VisualTuning");
                     Type addon=vgfx.GetType("GroundBlastFx.Core.GroundBlastFxAddon");
-                    if(addon!=null) { addonInstance=addon.GetProperty("Instance",Static); clearMarks=addon.GetMethod("ClearScorchMarks",Instance,null,Type.EmptyTypes,null); }
+                    if(addon!=null) { addonInstance=addon.GetProperty("Instance",Static); clearMarks=addon.GetMethod("ClearScorchMarks",Instance,null,Type.EmptyTypes,null); addonWindow=addon.GetProperty("Window",Instance); }
+                    Type window=vgfx.GetType("GroundBlastFx.UI.GroundBlastFxWindow");
+                    if(window!=null) { vgfxButton=window.GetField("_button",Instance); vgfxVisible=window.GetField("_visible",Instance); }
                     if(geRenderer==null) Debug.LogWarning("[VFXR] Volumetric Ground FX found, but not its settings (GeSettings.Renderer): its rows are hidden.");
                 }
                 Debug.Log("[VFXR] Volumetric Explosion FX "+(vefx==null?"not installed":(VefxVersion??"(version unknown)")+(vefxSettings!=null?", settings found":", settings not found"))+
@@ -185,6 +193,62 @@ namespace VFXReconfigured.Ksp
         {
             try { object a=addonInstance!=null?addonInstance.GetValue(null,null):null; if(a!=null&&clearMarks!=null) clearMarks.Invoke(a,null); }
             catch(Exception ex) { Debug.LogWarning("[VFXR] VGFX clear marks: "+Inner(ex)); }
+        }
+        // ---------------- Their toolbar buttons ----------------
+        // VFX Reconfigured 1.1.0: VEFX's and VGFX's own toolbar buttons taken off (this addon's window edits both). They add
+        // them again whenever the toolbar is rebuilt, so this is called a couple of times a second (SettingsWindow.Update).
+        internal static void HideButtons()
+        {
+            Look();
+            if(ApplicationLauncher.Instance==null) return;
+            try
+            {
+                if(vefxWindow!=null&&vefxButton!=null)
+                    foreach(UnityEngine.Object w in UnityEngine.Object.FindObjectsOfType(vefxWindow))
+                        Remove(vefxButton,w,null);
+                object addon=addonInstance!=null?addonInstance.GetValue(null,null):null;
+                object window=addon!=null&&addonWindow!=null?addonWindow.GetValue(addon,null):null;
+                if(window!=null&&vgfxButton!=null) Remove(vgfxButton,window,vgfxVisible);
+            }
+            catch(Exception ex) { if(!buttonsFailed) { buttonsFailed=true; Debug.LogWarning("[VFXR] Hiding VEFX's and VGFX's toolbar buttons: "+Inner(ex)); } }
+        }
+        static bool buttonsFailed, buttonsLogged;
+        static void Remove(FieldInfo field,object owner,FieldInfo visible)
+        {
+            var b=field.GetValue(owner) as ApplicationLauncherButton;
+            if(b==null) return;
+            ApplicationLauncher.Instance.RemoveModApplication(b);
+            field.SetValue(owner,null);
+            if(visible!=null&&visible.FieldType==typeof(bool)) visible.SetValue(owner,false);
+            if(!buttonsLogged) { buttonsLogged=true; Debug.Log("[VFXR] VEFX's and VGFX's toolbar buttons hidden (their settings are in VFX Reconfigured's window)."); }
+        }
+
+        // ---------------- BDNukes ----------------
+        // CRsquared64's BDNukes is installed and switched on (NukeSettings.Current.enabled): it draws BDArmory's nuclear
+        // explosions itself (VFX Reconfigured 0.16's Compat.BDNukes).
+        internal static bool BDNukesOn
+        {
+            get
+            {
+                if(!bdnLooked)
+                {
+                    bdnLooked=true;
+                    Assembly a=Find("BDNukes");
+                    if(a!=null)
+                    {
+                        bdnFound=true;
+                        Type settings=a.GetType("BDNukes.NukeSettings");
+                        if(settings!=null) { bdnCurrent=settings.GetProperty("Current",Static); bdnEnabled=settings.GetField("enabled",Instance); }
+                    }
+                }
+                if(!bdnFound) return false;
+                try
+                {
+                    object s=bdnCurrent!=null?bdnCurrent.GetValue(null,null):null;
+                    return s==null||bdnEnabled==null||!(bdnEnabled.GetValue(s) is bool)||(bool)bdnEnabled.GetValue(s);
+                }
+                catch(Exception) { return true; }
+            }
         }
         static string Inner(Exception ex) { Exception e=ex is TargetInvocationException&&ex.InnerException!=null?ex.InnerException:ex; return e.GetType().Name+": "+e.Message; }
     }
