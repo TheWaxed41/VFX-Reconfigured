@@ -119,8 +119,11 @@ def main():
     env=os.environ.copy();env['VEFX_BUNDLE_TARGET']=a.target;env['VEFX_BUNDLE_OUTPUT']=str(output)
     log=ROOT/'work'/('unity-'+a.target+'.log')
     # Do not pass -nographics: Unity can omit shader variants on that path.
-    subprocess.run([editor,'-batchmode','-projectPath',str(scratch),'-executeMethod','BuildVolumes.Build',
-        '-logFile',str(log)]+(['-force-d3d11'] if os.name=='nt' and a.target=='windows' else ['-force-glcore']),env=env,check=True,cwd=ROOT)
+    r=subprocess.run([editor,'-batchmode','-projectPath',str(scratch),'-executeMethod','BuildVolumes.Build',
+        '-logFile',str(log)]+(['-force-d3d11'] if os.name=='nt' and a.target=='windows' else ['-force-glcore']),env=env,cwd=ROOT)
+    if r.returncode!=0:
+        print_unity_errors(log)
+        raise SystemExit('Unity failed (exit code %d); the full log is %s'%(r.returncode,log))
     if not validation.exists(): raise RuntimeError('Unity did not produce validation; inspect ignored work/Unity log (license or compilation failure).')
     result=json.loads(validation.read_text())
     bundle=output/('vefx-'+a.target+'.unity3d')
@@ -128,5 +131,18 @@ def main():
     result.update(source_sha256=sources_digest(),sha256=hashlib.sha256(bundle.read_bytes()).hexdigest())
     receipt.write_text(json.dumps(result,indent=2)+'\n')
     print('Verified original shader bundle:',a.target,'host render probe:',result['host_render_probe'])
+
+def print_unity_errors(log):
+    """The lines of a failed Unity run that say why: shader and script errors, licence and project-lock messages."""
+    try: lines=Path(log).read_text(encoding='utf-8',errors='replace').splitlines()
+    except OSError: print('(no Unity log at',log,')'); return
+    keys=('error','Error','ERROR','failed','Failed','Exception','licen','Licen','another Unity instance','Aborting batchmode')
+    hits=[(i,l) for i,l in enumerate(lines) if any(k in l for k in keys)]
+    print('---- Unity log: %d matching lines (of %d) ----'%(len(hits),len(lines)))
+    for i,l in hits[:60]: print('%6d: %s'%(i+1,l.rstrip()))
+    if not hits:
+        print('(nothing matched; the last 40 lines:)')
+        for l in lines[-40:]: print('        '+l.rstrip())
+    print('----')
 
 if __name__=='__main__': main()
