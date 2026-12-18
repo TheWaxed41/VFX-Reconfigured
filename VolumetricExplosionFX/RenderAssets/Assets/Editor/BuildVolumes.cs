@@ -7,6 +7,30 @@ using UnityEngine.Rendering;
 
 public static class BuildVolumes
 {
+    // A shader that failed to import: Unity's own messages for it go to the log before the build stops (a bare
+    // "import failed" said nothing about why: a compile error, or the shader compiler not running at all).
+    static void Require(Shader s,string failure)
+    {
+        if(s!=null&&!ShaderUtil.ShaderHasError(s)) return;
+        if(s==null) Debug.LogError("[VEFX] "+failure+" (the shader asset was not found or not imported)");
+        else
+        {
+            try
+            {
+                var get=typeof(ShaderUtil).GetMethod("GetShaderMessages",System.Reflection.BindingFlags.Public|System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static,null,new[]{typeof(Shader)},null);
+                var msgs=get!=null?get.Invoke(null,new object[]{s}) as System.Array:null;
+                if(msgs==null||msgs.Length==0) Debug.LogError("[VEFX] "+s.name+": Unity reports an error but gave no message (try deleting work/unity-volumes/Library).");
+                else foreach(object m in msgs)
+                {
+                    var ty=m.GetType();
+                    Debug.LogError("[VEFX] shader error in "+s.name+": "+ty.GetField("message")?.GetValue(m)+" ("+ty.GetField("file")?.GetValue(m)+":"+ty.GetField("line")?.GetValue(m)+", "+ty.GetField("platform")?.GetValue(m)+")");
+                }
+            }
+            catch(Exception e) { Debug.LogError("[VEFX] couldn't read the shader messages: "+e.Message); }
+        }
+        throw new Exception(failure);
+    }
+
     public static void Build()
     {
         try
@@ -24,49 +48,49 @@ public static class BuildVolumes
                 new[]{GraphicsDeviceType.Direct3D11,GraphicsDeviceType.OpenGLCore});
             AssetDatabase.Refresh();
             Shader shader=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/HeroVolume.shader");
-            if(shader==null || ShaderUtil.ShaderHasError(shader)) throw new Exception("Hero shader import failed.");
+            Require(shader,"Hero shader import failed.");
             Shader flare=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/HeroFlare.shader");
-            if(flare==null || ShaderUtil.ShaderHasError(flare)) throw new Exception("Flare shader import failed.");
+            Require(flare,"Flare shader import failed.");
             Shader particle=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/Particle.shader");
-            if(particle==null || ShaderUtil.ShaderHasError(particle)) throw new Exception("Particle shader import failed.");
+            Require(particle,"Particle shader import failed.");
             Shader distortion=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/HeatDistortion.shader");
-            if(distortion==null || ShaderUtil.ShaderHasError(distortion)) throw new Exception("Distortion shader import failed.");
+            Require(distortion,"Distortion shader import failed.");
             Texture3D noise=NoiseTexture.Ensure();
             if(noise==null) throw new Exception("Noise texture generation failed.");
             Shader debris=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/Debris.shader");
-            if(debris==null || ShaderUtil.ShaderHasError(debris)) throw new Exception("Debris shader import failed.");
+            Require(debris,"Debris shader import failed.");
             Shader smoke=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/Smoke.shader");
-            if(smoke==null || ShaderUtil.ShaderHasError(smoke)) throw new Exception("Smoke shader import failed.");
+            Require(smoke,"Smoke shader import failed.");
             Shader fragment=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/PartFragment.shader");
-            if(fragment==null || ShaderUtil.ShaderHasError(fragment)) throw new Exception("Part fragment shader import failed.");
+            Require(fragment,"Part fragment shader import failed.");
             Shader scorch=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/Scorch.shader");
-            if(scorch==null || ShaderUtil.ShaderHasError(scorch)) throw new Exception("Scorch shader import failed.");
+            Require(scorch,"Scorch shader import failed.");
             Shader groundWave=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/GroundWave.shader");
-            if(groundWave==null || ShaderUtil.ShaderHasError(groundWave)) throw new Exception("Ground wave shader import failed.");
+            Require(groundWave,"Ground wave shader import failed.");
             Shader smokeShadow=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/SmokeShadow.shader");
-            if(smokeShadow==null || ShaderUtil.ShaderHasError(smokeShadow)) throw new Exception("Smoke shadow shader import failed.");
+            Require(smokeShadow,"Smoke shadow shader import failed.");
             Shader trail=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/Trail.shader");
-            if(trail==null || ShaderUtil.ShaderHasError(trail)) throw new Exception("Trail shader import failed.");
+            Require(trail,"Trail shader import failed.");
             Shader flame=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/Flame.shader");
-            if(flame==null || ShaderUtil.ShaderHasError(flame)) throw new Exception("Flame shader import failed.");
+            Require(flame,"Flame shader import failed.");
             Shader fire=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/FireVolume.shader");
-            if(fire==null || ShaderUtil.ShaderHasError(fire)) throw new Exception("Fire volume shader import failed.");
+            Require(fire,"Fire volume shader import failed.");
             Shader composite=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/Composite.shader");
-            if(composite==null || ShaderUtil.ShaderHasError(composite)) throw new Exception("Composite shader import failed.");
+            Require(composite,"Composite shader import failed.");
             Shader nukeShadow=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/NukeShadow.shader");
-            if(nukeShadow==null || ShaderUtil.ShaderHasError(nukeShadow)) throw new Exception("Nuclear shadow shader import failed.");
+            Require(nukeShadow,"Nuclear shadow shader import failed.");
             Shader frontDepth=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/FrontDepth.shader");
-            if(frontDepth==null || ShaderUtil.ShaderHasError(frontDepth)) throw new Exception("Front depth shader import failed.");
+            Require(frontDepth,"Front depth shader import failed.");
             Shader nukeGlare=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/NukeGlare.shader");
-            if(nukeGlare==null || ShaderUtil.ShaderHasError(nukeGlare)) throw new Exception("Nuclear glare shader import failed.");
+            Require(nukeGlare,"Nuclear glare shader import failed.");
             // VFX Reconfigured: exotic fuel explosions (antimatter, Graviolium).
             Shader exoticGlow=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/ExoticGlow.shader");
-            if(exoticGlow==null || ShaderUtil.ShaderHasError(exoticGlow)) throw new Exception("Exotic glow shader import failed.");
+            Require(exoticGlow,"Exotic glow shader import failed.");
             Shader gravLens=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/GravLens.shader");
-            if(gravLens==null || ShaderUtil.ShaderHasError(gravLens)) throw new Exception("Gravitational lens shader import failed.");
+            Require(gravLens,"Gravitational lens shader import failed.");
             // VFX Reconfigured: a sphere tinting what is inside it (EffectsApi.TintSphere, for other mods).
             Shader tintSphere=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/TintSphere.shader");
-            if(tintSphere==null || ShaderUtil.ShaderHasError(tintSphere)) throw new Exception("Tint sphere shader import failed.");
+            Require(tintSphere,"Tint sphere shader import failed.");
             Texture2D smokeA,smokeB; SmokeFlipbook.Ensure(out smokeA,out smokeB);
             BlueNoise.Ensure();
             if(smokeA==null||smokeB==null) throw new Exception("Smoke flipbook generation failed.");
