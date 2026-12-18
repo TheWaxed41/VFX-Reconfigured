@@ -12,23 +12,38 @@ public static class BuildVolumes
     static void Require(Shader s,string failure)
     {
         if(s!=null&&!ShaderUtil.ShaderHasError(s)) return;
-        if(s==null) Debug.LogError("[VEFX] "+failure+" (the shader asset was not found or not imported)");
-        else
+        if(s!=null)
         {
-            try
-            {
-                var get=typeof(ShaderUtil).GetMethod("GetShaderMessages",System.Reflection.BindingFlags.Public|System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static,null,new[]{typeof(Shader)},null);
-                var msgs=get!=null?get.Invoke(null,new object[]{s}) as System.Array:null;
-                if(msgs==null||msgs.Length==0) Debug.LogError("[VEFX] "+s.name+": Unity reports an error but gave no message (try deleting work/unity-volumes/Library).");
-                else foreach(object m in msgs)
-                {
-                    var ty=m.GetType();
-                    Debug.LogError("[VEFX] shader error in "+s.name+": "+ty.GetField("message")?.GetValue(m)+" ("+ty.GetField("file")?.GetValue(m)+":"+ty.GetField("line")?.GetValue(m)+", "+ty.GetField("platform")?.GetValue(m)+")");
-                }
-            }
-            catch(Exception e) { Debug.LogError("[VEFX] couldn't read the shader messages: "+e.Message); }
+            // A warm scratch Library can keep a stale error flag on a shader that compiles (it built after a clean
+            // Library, then failed on the next run with no message): import it again, once, and look again.
+            string path=AssetDatabase.GetAssetPath(s);
+            Debug.LogWarning("[VEFX] "+s.name+" is flagged with an error; importing it again ("+path+").");
+            LogMessages(s);
+            AssetDatabase.ImportAsset(path,ImportAssetOptions.ForceUpdate|ImportAssetOptions.ForceSynchronousImport);
+            Shader again=AssetDatabase.LoadAssetAtPath<Shader>(path);
+            if(again!=null&&!ShaderUtil.ShaderHasError(again)) { Debug.Log("[VEFX] "+s.name+": fine after importing it again."); return; }
+            if(again!=null) LogMessages(again);
         }
+        else Debug.LogError("[VEFX] "+failure+" (the shader asset was not found or not imported)");
         throw new Exception(failure);
+    }
+
+    // Unity's messages for a shader (ShaderUtil.GetShaderMessages, by reflection; in 2019.4 their parts are properties).
+    static void LogMessages(Shader s)
+    {
+        try
+        {
+            var get=typeof(ShaderUtil).GetMethod("GetShaderMessages",System.Reflection.BindingFlags.Public|System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static,null,new[]{typeof(Shader)},null);
+            var msgs=get!=null?get.Invoke(null,new object[]{s}) as System.Array:null;
+            if(msgs==null||msgs.Length==0) { Debug.LogError("[VEFX] "+s.name+": Unity reports an error but gave no message."); return; }
+            foreach(object m in msgs)
+            {
+                var ty=m.GetType();
+                Func<string,object> part=n=>{ var pr=ty.GetProperty(n); if(pr!=null) return pr.GetValue(m,null); var f=ty.GetField(n); return f!=null?f.GetValue(m):null; };
+                Debug.LogError("[VEFX] shader "+part("severity")+" in "+s.name+": "+part("message")+" "+part("messageDetails")+" ("+part("file")+":"+part("line")+", "+part("platform")+")");
+            }
+        }
+        catch(Exception e) { Debug.LogError("[VEFX] couldn't read the shader messages: "+e.Message); }
     }
 
     public static void Build()
