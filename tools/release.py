@@ -9,18 +9,26 @@ Usage (Windows: "py tools\\release.py ..."):
     release.py --draft          create the release as a draft (publish it later on GitHub)
     release.py --yes            don't ask for confirmation
 
+The plugin is built against a stock KSP 1.12.5 ("releaseKspRoot" in config.local.json), never against KSP Retooled:
+Retooled's newer Unity ships netstandard.dll, and a DLL built against it references netstandard, which stock KSP
+doesn't have (the mod would not load for most players). "kspRoot" can stay your Retooled install for testing.
+
 It checks first that:
+  - releaseKspRoot is a stock KSP (Managed has Assembly-CSharp.dll and no netstandard.dll);
   - the working tree is clean and HEAD is the commit tagged vX.Y.Z (X.Y.Z: the version in src/AssemblyInfo.cs), or a
     later one that only changes this script or the repo README, and the tag is on GitHub;
-  - the zip holds the Windows explosion shader bundle;
+  - the zip holds the Windows shader bundle (Assets/vfxr-windows.unity3d) and a DLL with no netstandard reference;
   - there's no release for that tag yet.
 The release notes are that version's section of package/CHANGELOG.md.
 
 Needs the GitHub CLI (gh), logged in with a token that can write the repository's contents
 (winget install GitHub.cli, then gh auth login).
 """
-import argparse, re, shutil, subprocess, sys, tempfile, zipfile
+import argparse, os, re, shutil, subprocess, sys, tempfile, zipfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import localconfig
 
 ROOT = Path(__file__).resolve().parents[1]
 NAME = 'VolumetricFXReconfigured'
@@ -48,6 +56,26 @@ def notes(ver):
     if not m or not m.group(1).strip():
         fail(f'no "## {ver}" section in package/CHANGELOG.md')
     return m.group(1).strip() + '\n'
+
+
+def stock_ksp():
+    """The stock KSP 1.12.5 a release is built against (config.local.json "releaseKspRoot")."""
+    root = localconfig.load().get('releaseKspRoot')
+    if not root:
+        fail('set "releaseKspRoot" in config.local.json to a stock KSP 1.12.5 folder (not KSP Retooled): '
+             'releases are built against it')
+    managed = Path(root).expanduser() / 'KSP_x64_Data' / 'Managed'
+    if not (managed / 'Assembly-CSharp.dll').exists():
+        fail(f'releaseKspRoot has no KSP assemblies ({managed})')
+    if (managed / 'netstandard.dll').exists():
+        fail(f'releaseKspRoot ({root}) is KSP Retooled (its Managed folder has netstandard.dll): '
+             'a DLL built against it would not load in stock KSP. Point releaseKspRoot at a stock KSP 1.12.5.')
+    return str(Path(root).expanduser())
+
+
+def references_netstandard(dll_bytes):
+    """A DLL built against KSP Retooled names the netstandard assembly in its references."""
+    return b'netstandard' in dll_bytes
 
 
 def main():
@@ -84,19 +112,26 @@ def main():
     body = notes(ver)
 
     if not a.no_build:
+        ksp = stock_ksp()
         args = [sys.executable, str(ROOT / 'tools' / 'make.py')] + (['--no-shaders'] if a.no_shaders else [])
-        print('>', ' '.join(args), flush=True)
-        if subprocess.run(args, cwd=ROOT).returncode != 0:
+        print('>', ' '.join(args), f'(against {ksp})', flush=True)
+        # (tools/build.py takes KSP_ROOT before config.local.json's kspRoot)
+        if subprocess.run(args, cwd=ROOT, env=dict(os.environ, KSP_ROOT=ksp)).returncode != 0:
             fail('the build failed')
     z = ROOT / 'release' / f'{NAME}-{ver}.zip'
     if not z.exists():
         fail(f'{z.relative_to(ROOT)} not found: build it (run without --no-build)')
     with zipfile.ZipFile(z) as zf:
         names = zf.namelist()
-    if f'{NAME}/Assets/vefx-windows.unity3d' not in names:
-        fail('the zip has no explosion shader bundle (Assets/vefx-windows.unity3d): build with the shaders')
-    if f'{NAME}/Plugins/{NAME}.dll' not in names:
+        dll = f'{NAME}/Plugins/{NAME}.dll'
+        dll_bytes = zf.read(dll) if dll in names else None
+    if f'{NAME}/Assets/vfxr-windows.unity3d' not in names:
+        fail('the zip has no shader bundle (Assets/vfxr-windows.unity3d): build with the shaders')
+    if dll_bytes is None:
         fail('the zip has no plugin DLL')
+    if references_netstandard(dll_bytes):
+        fail('the zip\'s DLL was built against KSP Retooled (it references netstandard) and would not load in stock KSP: '
+             'build it against releaseKspRoot (run without --no-build)')
 
     title = f'VFX Reconfigured {ver}'
     print(f'\n{title} ({tag}{", draft" if a.draft else ""})\n  {z.name}: {z.stat().st_size / 1e6:.1f} MB, {len(names)} files\n')

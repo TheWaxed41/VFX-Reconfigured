@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build Volumetric FX Reconfigured's plugin: one DLL from both upstream source trees.
+"""Build VFX Reconfigured's plugin (an addon for VEFX and VGFX): one DLL from src/.
 
 Usage: python3 tools/build.py            (KSP's Managed folder from config.local.json "kspRoot", or KSP_ROOT)
 Output: build/VolumetricFXReconfigured.dll
@@ -12,12 +12,8 @@ import localconfig
 
 ROOT = Path(__file__).resolve().parents[1]
 NAME = 'VolumetricFXReconfigured'
-SOURCE_TREES = [ROOT / 'src', ROOT / 'VolumetricExplosionFX' / 'Source', ROOT / 'VolumetricGroundFX' / 'Source' / 'GroundBlastFx']
-EXCLUDE = {
-    'VolumetricExplosionFX/Source/Properties/AssemblyInfo.cs',       # replaced by src/AssemblyInfo.cs
-    'VolumetricGroundFX/Source/GroundBlastFx/Core/AssemblyInfo.cs',  # replaced by src/AssemblyInfo.cs
-    'VolumetricGroundFX/Source/GroundBlastFx/Core/DevAutomation.cs', # upstream dev tooling, never shipped
-}
+SOURCE_TREES = [ROOT / 'src']
+EXCLUDE = set()
 
 
 def ksp_managed():

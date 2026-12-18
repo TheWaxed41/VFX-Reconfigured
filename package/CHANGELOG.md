@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.0.0
+VFX Reconfigured is now an **addon** to Volumetric Explosion FX and Volumetric Ground FX by Warnix, which must be
+installed. Until now it was both mods merged into one, reworked; VEFX and VGFX are now being improved upstream, and
+this addon keeps only what they don't have.
+- Kept: the exotic fuel effects (antimatter's glow and violet fire, Graviolium's lens, lithium's droplets, nuclear salt
+  water's and pulse units' flashes), batteries' arc flash and venting sparks with their sound, Far Future Weaponry's
+  antimatter and Mushroom Bomb looks, and the effects API for other mods (unchanged, version 4). They are drawn over
+  VEFX's explosions.
+- One settings window edits VEFX's, VGFX's and this addon's settings (each saved in its own mod's file), with test
+  buttons for VEFX's explosions and for each of this addon's effects.
+- Removed: its own explosion and ground effect engines (VEFX and VGFX draw those now), with the reworked explosion look
+  (speed, glow time, smoke half-life, soft lighting, haze), and the compatibility with Ishiaki's Volumetric Explosions,
+  Rocket Smoke and BDNukes.
+- Its shaders are its own small bundle (`Assets/vfxr-windows.unity3d`).
+- An antimatter tank no longer becomes a nuclear explosion (VEFX draws its usual blast); the Mushroom Bomb no longer
+  leaves a green fire at ground zero.
+
 ## 0.16.0
 - With BDNukes installed and switched on, BD Armory's nukes are left to it (its own cloud), except a weapon another
   mod tagged with a look (EffectsApi.SetPartLook; Far Future Weaponry tags its antimatter and mushroom looks "none" in

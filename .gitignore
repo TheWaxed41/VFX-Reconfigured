@@ -15,3 +15,5 @@
 __pycache__/
 # Local machine paths
 /config.local.json
+# Scratch Unity project and logs (tools/shaders.py)
+/work/

@@ -1,12 +1,17 @@
 using System.Reflection;
 
-// Volumetric FX Reconfigured: one assembly built from VolumetricExplosionFX/Source and VolumetricGroundFX/Source
-// (their own AssemblyInfo files are left out of the build; see tools/build.py).
-[assembly: AssemblyTitle("Volumetric FX Reconfigured")]
-[assembly: AssemblyProduct("Volumetric FX Reconfigured")]
-[assembly: AssemblyCompany("VFX Reconfigured contributors; based on VEFX and VGFX by Warnix")]
+// VFX Reconfigured 1.0: an addon to Volumetric Explosion FX and Volumetric Ground FX (both by Warnix). It needs both
+// installed, but does not reference them: it finds them at run time (Ksp/Upstream.cs) and warns when one is missing.
+[assembly: AssemblyTitle("VFX Reconfigured")]
+[assembly: AssemblyProduct("VFX Reconfigured")]
+[assembly: AssemblyCompany("VFX Reconfigured contributors; an addon to VEFX and VGFX by Warnix")]
 [assembly: AssemblyCopyright("MIT")]
-[assembly: AssemblyVersion("0.16.0.0")]
-[assembly: AssemblyFileVersion("0.16.0.0")]
-[assembly: AssemblyInformationalVersion("0.16.0")]
-[assembly: KSPAssembly("VolumetricFXReconfigured", 0, 14)]
+[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyInformationalVersion("1.0.0")]
+[assembly: KSPAssembly("VolumetricFXReconfigured", 1, 0)]
+
+namespace VFXReconfigured
+{
+    internal static class ModVersion { internal const string Text = "1.0.0"; }
+}

@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using VolumetricExplosionFX.Rendering;
+using VFXReconfigured.Rendering;
 
 namespace VFXReconfigured
 {
@@ -13,9 +13,10 @@ namespace VFXReconfigured
     /// exotic flashes: drawn over everything, after the volumes and EVE's clouds.
     ///
     /// Looks: <see cref="SetPartLook"/> tags a weapon part so its explosion is drawn differently, whichever way it is seen
-    /// (the part's destruction or BDArmory's detonation): "antimatter", "mushroom" (green flames, dark green smoke), or
-    /// "none" (nothing drawn: the other mod draws its own effect), or "debris" (a part broken, not blown up: its wreckage
-    /// only, unless it holds a warhead or an exotic fuel).
+    /// (the part's destruction or BDArmory's detonation): "antimatter" (a violet glow and pink flash, its fire violet),
+    /// "mushroom" (its fire green, its smoke dark green), or "none" (nothing added: the other mod draws its own effect).
+    /// VFX Reconfigured 1.0 is an addon: Volumetric Explosion FX draws the explosion itself whatever the look, and the look
+    /// is added over it ("debris" and "none" no longer take VEFX's explosion away).
     /// </summary>
     public static class EffectsApi
     {
