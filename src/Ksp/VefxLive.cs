@@ -16,6 +16,7 @@ namespace VFXReconfigured.Ksp
         static FieldInfo active, pool, slots, root;
         static PropertyInfo age, isActive, nuclear, fireball, hasVolume, smokeSize;
         static MethodInfo clear;
+        static FieldInfo plan, smokeR, smokeG, smokeB;
         static void Look()
         {
             if(looked) return;
@@ -32,6 +33,11 @@ namespace VFXReconfigured.Ksp
                 age=fx.GetProperty("Age",Any); isActive=fx.GetProperty("Active",Any); nuclear=fx.GetProperty("Nuclear",Any);
                 fireball=fx.GetProperty("FireballRadius",Any); hasVolume=fx.GetProperty("HasVolume",Any); smokeSize=fx.GetProperty("SmokeSize",Any);
                 clear=fx.GetMethod("Clear",Any,null,Type.EmptyTypes,null);
+                plan=fx.GetField("plan",Any);
+                Type fxPlan=a.GetType("VolumetricExplosionFX.Core.FxPlan");
+                if(fxPlan!=null) { smokeR=fxPlan.GetField("SmokeR",Any); smokeG=fxPlan.GetField("SmokeG",Any); smokeB=fxPlan.GetField("SmokeB",Any); }
+                if(plan==null||smokeR==null||smokeG==null||smokeB==null||smokeR.FieldType!=typeof(double))
+                { plan=null; Debug.LogWarning("[VFXR] VEFX's smoke colour not found: smoke is recoloured on screen instead."); }
                 if(active==null||pool==null||slots==null||root==null||age==null||isActive==null||clear==null)
                 { Debug.LogWarning("[VFXR] VEFX's explosions found, but not all of their members: recolours use their own size."); active=null; }
             }
@@ -65,6 +71,20 @@ namespace VFXReconfigured.Ksp
         {
             try { if(slot!=null&&clear!=null) clear.Invoke(slot,null); }
             catch(Exception ex) { broken=true; Debug.LogWarning("[VFXR] Removing a VEFX explosion failed, stopped: "+Inner(ex)); }
+        }
+        // 1.1.1: one explosion's own smoke colour (its FxPlan's SmokeR/G/B: VEFX's volume reads it every frame, its debris
+        // and smoke particles when they start). Not a nuclear cloud's: VEFX's nuclear look sets its own colours.
+        internal static bool CanSetSmoke { get { return Available&&plan!=null; } }
+        internal static bool SetSmoke(object slot,Color c)
+        {
+            if(!CanSetSmoke||slot==null) return false;
+            try
+            {
+                object p=plan.GetValue(slot); if(p==null) return false;
+                smokeR.SetValue(p,(double)c.r); smokeG.SetValue(p,(double)c.g); smokeB.SetValue(p,(double)c.b);
+                return true;
+            }
+            catch(Exception ex) { plan=null; Debug.LogWarning("[VFXR] Setting a VEFX explosion's smoke colour failed, stopped: "+Inner(ex)); return false; }
         }
         // The one nearest to a point, within reach, started since "since" seconds ago (nuclear: only a nuclear one).
         internal static bool Nearest(List<Blast> blasts,Vector3 at,float reach,float since,bool? nuclearOnly,out Blast found)

@@ -1,4 +1,4 @@
-# VFX Reconfigured 1.1.0
+# VFX Reconfigured 1.1.1
 
 An addon to **Volumetric Explosion FX** (VEFX) and **Volumetric Ground FX** (VGFX) by Warnix, for Kerbal Space Program
 1.12.5. VEFX draws the explosions and VGFX the engine dust and steam; this addon draws what they have no picture of, over
@@ -52,6 +52,8 @@ VEFX's and VGFX's own toolbar buttons are hidden (Explosion Effects > Window bri
 
 - The addon draws over VEFX's explosions and recolours them; it doesn't change how VEFX draws them. An antimatter tank's
   explosion is VEFX's usual blast of the part (with the violet glow and fire over it), not a nuclear one.
+- The violet and green fire is recoloured on screen round the blast, so another explosion's fire right beside it is
+  tinted too (VEFX has no fire colour of its own for one explosion). Non-nuclear smoke is the blast's own.
 - With BDNukes on, BDArmory's nukes are BDNukes' alone: VEFX's explosion of them is taken away (as is VEFX's explosion
   of a weapon another mod draws itself, EffectsApi look "none").
 - Another mod's time zone (EffectsApi.TimeScale) slows only this addon's effects, not VEFX's.

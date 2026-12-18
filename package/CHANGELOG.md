@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.1
+- The Mushroom Bomb's dark green smoke is now given to its own explosion (VEFX's smoke colour for that one blast),
+  so other explosions nearby keep their own smoke. A nuclear cloud's smoke is still recoloured on screen (VEFX's
+  nuclear look sets its own colours), and so is the fire: antimatter's violet and the mushroom's green can still
+  tint other explosions' fire close by.
+
 ## 1.1.0
 - VEFX's and VGFX's own toolbar buttons are hidden: all their settings are in this addon's window (setting: Explosion
   Effects > Window; switched off, they come back at the next scene).

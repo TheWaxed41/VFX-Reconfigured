@@ -12,6 +12,9 @@ namespace VFXReconfigured.Rendering
     // 1.1.0: fitted to VEFX's own explosion (Ksp.VefxLive): the nearest one started near it is followed (it drifts with
     // the gas), and the capsule spans that explosion's volume box (its fire spreads and rises well past its fireball
     // radius: 1.0.0 recoloured only the middle). Without one, the fireball radius from Extras sizes it.
+    // 1.1.1: a smoke colour is set on that explosion itself (VEFX's FxPlan.SmokeR/G/B), so neighbouring explosions keep
+    // theirs; only a nuclear cloud's smoke (whose colours VEFX's nuclear look sets) is still recoloured on screen. The
+    // fire is still recoloured on screen (VEFX's fire colour comes from its temperature, with no colour of its own).
     // A nuclear one follows the cloud up: its top climbs at ~60 m/s to 3 km x kt^0.25 (at most 40 km).
     internal static class Recolours
     {
@@ -19,7 +22,7 @@ namespace VFXReconfigured.Rendering
         {
             public Vector3 Base, Up; public float Born, FireEnd, SmokeEnd, Fireball, Kilotons, SmokeStrength;
             public Vector4 Fire; public Color Smoke;
-            public object Vefx; public float Box;   // VEFX's explosion it follows (null: none found yet), its box radius
+            public object Vefx; public float Box; public bool SmokeSet;   // VEFX's explosion it follows (null: none found yet), its box radius
         }
         static readonly List<Ksp.VefxLive.Blast> live=new List<Ksp.VefxLive.Blast>();
         static readonly List<Entry> entries=new List<Entry>();
@@ -105,6 +108,9 @@ namespace VFXReconfigured.Rendering
             if(Ksp.VefxLive.Nearest(live,e.Base,reach,age+1.5f,null,out b))
             {
                 e.Vefx=b.Slot; e.Base=b.At; e.Box=b.Box; if(b.Fireball>0) e.Fireball=b.Fireball;
+                // 1.1.1: the smoke is given to that explosion itself (only it, not its neighbours), and no longer
+                // recoloured on screen; a nuclear cloud's colours are VEFX's own, so its smoke still is.
+                if(e.SmokeStrength>0&&!b.Nuclear&&Ksp.VefxLive.SetSmoke(b.Slot,e.Smoke)) { e.SmokeSet=true; e.SmokeStrength=0; }
             }
         }
         static float Fade(float now,float born,float end)
