@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.2.2
+- The antimatter and mushroom explosions reworked after the first test in game:
+  - a mushroom cloud, not a blob: the cloud rises on a faster, game-length timeline (a 500 Mt burst is a full mushroom
+    on its stem within about 30 s; small ones within 10 s), with a thicker cap and a stem that joins it;
+  - much more detail: the noise comes from a tileable 3D noise volume (large lumps, billows, and fine billows eating
+    into the edges), so the cloud's surface is cauliflower-like down to a few hundredths of its size;
+  - a shock: a thin condensation dome races out from the fireball and fades in seconds, and a ground burst throws up a
+    ring of dust that rolls out along the ground and settles;
+  - a much brighter flash: the screen is washed white for a moment, with a glare round the burst that lasts a little
+    longer (less of both when the burst is hidden behind terrain);
+  - antimatter's cooled cloud is pale, with the violet only in the fire's glow; the Mushroom Bomb's cloud keeps glowing
+    green for longer;
+  - explosions up to 1000 Mt are sized properly (they were capped at 100 Mt).
+- The shader bundle changed again: rebuild it.
+
 ## 1.2.1
 - Fixed the shader bundle build: the new BlastCloud shader's property defaults used scientific notation, which Unity's
   shader parser rejects, so 1.2.0's bundle couldn't be built.

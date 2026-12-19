@@ -119,7 +119,7 @@ namespace VFXReconfigured.Rendering
             order=new int[slots.Length];
             try { for(int i=0;i<slots.Length;i++) slots[i]=new ExtrasInstance(i,assets,s.ParticlesPerEffect); }
             catch { Dispose(); throw; }
-            LensPass.Material=assets.Lens; LensPass.GlowMaterial=assets.ExoticGlow; LensPass.TintMaterial=assets.TintSphere; BlastClouds.Material=assets.BlastCloud;
+            LensPass.Material=assets.Lens; LensPass.GlowMaterial=assets.ExoticGlow; LensPass.TintMaterial=assets.TintSphere; BlastClouds.Material=assets.BlastCloud; if(assets.BlastCloud!=null) CloudNoise.Prewarm();
             Camera.onPreCull+=OnPreCull; hooked=true;
         }
         // A free slot, or the oldest one.

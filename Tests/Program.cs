@@ -52,6 +52,13 @@ class Program
         var space=new BlastCloudPlan { Look=CloudLook.Antimatter, Kilotons=5, Air=0 };
         var s1=space.At(0.5); var s2=space.At(2);
         Check(space.Space&&s2.ShellRadius>s1.ShellRadius&&s2.ShellGlow<s1.ShellGlow&&s1.Smoke==0&&space.Life<10,"In space: a glowing shell that expands and fades, no smoke, short-lived");
+        var huge=new BlastCloudPlan { Look=CloudLook.Antimatter, Kilotons=500000, Air=1, Height=5 };
+        var h30=huge.At(30);
+        Check(h30.Roll>0.95&&h30.StemStrength>0.9&&h30.CapHeight>0.4*huge.Top&&h30.CapHeight-h30.CapRadius>0,"Even a 500 Mt burst has risen into a mushroom on a stem within half a minute");
+        Check(air.At(0.5).ShockStrength>0.1&&air.At(0.5).ShockRadius>air.Fireball&&air.At(8).ShockStrength<0.01,"The condensation dome races out past the fireball and is gone in seconds");
+        Check(air.At(3).SurgeStrength>0.5&&air.At(6).SurgeRadius>air.At(1).SurgeRadius&&new BlastCloudPlan{Kilotons=5,Air=1,Height=5000}.At(3).SurgeStrength==0,"A ground burst throws up a spreading ring of dust; a high air burst does not");
+        Check(air.At(0.02).Wash>0.9&&air.At(2).Wash<0.01&&air.At(0.5).Glare>air.At(0.5).Wash,"The flash whites out the screen for a moment; its glare lasts a little longer");
+        var b3=huge.At(3); Check(b3.BoundCentre+b3.BoundRadius>=b3.ShockRadius&&b3.BoundRadius>=b3.SurgeRadius,"The bounding sphere holds the dome and the dust ring");
         Check(new BlastCloudPlan{Look=CloudLook.Mushroom}.GlowFloor>new BlastCloudPlan{Look=CloudLook.Antimatter}.GlowFloor,"The Mushroom Bomb's green glows on in its cloud; antimatter's only faintly");
     }
     static void Main()

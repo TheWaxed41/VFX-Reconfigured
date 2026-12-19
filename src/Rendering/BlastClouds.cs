@@ -34,7 +34,21 @@ namespace VFXReconfigured.Rendering
             BoundId=Shader.PropertyToID("_BcBound"), ClipId=Shader.PropertyToID("_BcClip"), HotId=Shader.PropertyToID("_BcHot"),
             WarmId=Shader.PropertyToID("_BcWarm"), CoolId=Shader.PropertyToID("_BcCool"), AlbedoId=Shader.PropertyToID("_BcAlbedo"),
             HaloColId=Shader.PropertyToID("_BcHaloCol"), SunId=Shader.PropertyToID("_BcSun"), SunColId=Shader.PropertyToID("_BcSunCol"),
-            SkyId=Shader.PropertyToID("_BcSky");
+            SkyId=Shader.PropertyToID("_BcSky"), ShockId=Shader.PropertyToID("_BcShock"), FlashId=Shader.PropertyToID("_BcFlash"),
+            OriginId=Shader.PropertyToID("_BcOrigin"), NoiseId=Shader.PropertyToID("_BcNoise");
+        static Texture3D noise;
+        // (1.2.2) The noise volume (Core/CloudNoise.cs), made once.
+        static Texture3D Noise()
+        {
+            if(noise!=null) return noise;
+            int n=CloudNoise.Size; byte[] v=CloudNoise.Volume;
+            var px=new Color32[n*n*n];
+            for(int i=0;i<px.Length;i++) px[i]=new Color32(v[4*i],v[4*i+1],v[4*i+2],v[4*i+3]);
+            noise=new Texture3D(n,n,n,TextureFormat.RGBA32,false) { wrapMode=TextureWrapMode.Repeat, filterMode=FilterMode.Bilinear,
+                hideFlags=HideFlags.HideAndDontSave, name="VFXR blast cloud noise" };
+            noise.SetPixels32(px); noise.Apply(false,true);
+            return noise;
+        }
 
         internal static void Add(BlastCloudPlan plan,Vector3 at,CelestialBody body)
         {
@@ -74,8 +88,8 @@ namespace VFXReconfigured.Rendering
                     float fire=(float)(s.Heat*s.Glow);
                     c.Light.transform.position=c.At+c.Up*(float)s.CapHeight;
                     c.Light.color=Color.Lerp(C(warm),C(hot),(float)s.Heat);
-                    c.Light.intensity=(float)(6*s.Flash+2.5*fire+(c.Plan.Space?3*s.ShellGlow:0));
-                    c.Light.range=(float)Math.Min(8*c.Plan.Fireball*(0.5+s.Flash),20000);
+                    c.Light.intensity=(float)(8*s.Wash+2.5*fire+(c.Plan.Space?3*s.ShellGlow:0));
+                    c.Light.range=(float)Math.Min(8*c.Plan.Fireball*(0.5+s.Wash),20000);
                     c.Light.enabled=c.Light.intensity>0.02f;
                 }
             }
@@ -120,7 +134,7 @@ namespace VFXReconfigured.Rendering
                 Matrix4x4 frame=Frame(c.At,c.Up);
                 // Cull a cloud wholly outside this camera's range.
                 float dist=Vector3.Distance(eye,c.At+c.Up*(float)s.BoundCentre), r=(float)s.BoundRadius;
-                if(dist+r<clip.x||dist-r>clip.y) continue;
+                if((dist+r<clip.x||dist-r>clip.y)&&!(near&&s.Wash+s.Glare>0.002)) continue;   // (the flash: the near camera's, wherever the cloud is)
                 Vec3 hot,warm,cool,smoke,halo; c.Plan.Colours(out hot,out warm,out cool,out smoke,out halo);
                 Vector3 sunWorld; float day; Color sunCol, sky;
                 Light(c,out sunWorld,out day,out sunCol,out sky);
@@ -138,6 +152,12 @@ namespace VFXReconfigured.Rendering
                 block.SetVector(AlbedoId,V(smoke)); block.SetVector(HaloColId,V(halo));
                 block.SetVector(SunId,new Vector4(sunLocal.x,sunLocal.y,sunLocal.z,day));
                 block.SetColor(SunColId,sunCol); block.SetColor(SkyId,sky);
+                block.SetVector(ShockId,new Vector4((float)s.ShockRadius,(float)s.ShockStrength,(float)s.SurgeRadius,(float)s.SurgeHeight));
+                block.SetVector(FlashId,new Vector4((float)s.Wash,(float)s.Glare,(float)s.SurgeStrength,0));
+                // (the flash's point: the fireball's middle, a little up off the ground so the ground doesn't hide it)
+                Vector3 origin=c.At+c.Up*(float)Math.Max(s.CapHeight,0.5*c.Plan.Fireball*Math.Min(1,c.Plan.StemShare+0.2));
+                block.SetVector(OriginId,new Vector4(origin.x,origin.y,origin.z,near?1:0));
+                block.SetTexture(NoiseId,Noise());
                 buffer.DrawMesh(quad,Matrix4x4.identity,Material,0,0,block);
             }
         }
@@ -181,6 +201,7 @@ namespace VFXReconfigured.Rendering
             if(nearBuffer!=null) { nearBuffer.Release(); nearBuffer=null; }
             if(farBuffer!=null) { farBuffer.Release(); farBuffer=null; }
             if(quad!=null) { UnityEngine.Object.Destroy(quad); quad=null; }
+            if(noise!=null) { UnityEngine.Object.Destroy(noise); noise=null; }
             Material=null;
         }
     }

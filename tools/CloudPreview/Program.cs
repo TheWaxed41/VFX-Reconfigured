@@ -12,13 +12,14 @@ static class Program
         Directory.CreateDirectory(dir);
         var cases=new (string name,CloudLook look,double kt,double air,double height)[]
         {
+            ("antimatter-500Mt-ground",CloudLook.Antimatter,500000,1,5),
             ("antimatter-5kt-ground",CloudLook.Antimatter,5,1,5),
             ("antimatter-0.5kt-air",CloudLook.Antimatter,0.5,0.8,600),
             ("mushroom-1kt-ground",CloudLook.Mushroom,1,1,5),
             ("antimatter-5kt-space",CloudLook.Antimatter,5,0,1e9),
             ("antimatter-rod-0.002kt",CloudLook.Antimatter,0.002,1,2),
         };
-        double[] times={0.05,0.3,1,3,8,20,45};
+        double[] times={0.3,2,6,12,20,35,60};
         if(args.Length>1) times=Array.ConvertAll(args[1].Split(','),double.Parse);
         foreach(var c in cases)
         {
@@ -26,17 +27,17 @@ static class Program
             var last=plan.At(Math.Min(times[times.Length-1],plan.Life*0.9));
             double frameR=plan.Space?4.6*plan.Fireball:Math.Max(last.BoundRadius,plan.Fireball*2.5);
             double frameY=plan.Space?0:last.BoundCentre;
-            int W=260,H=260;
+            int W=int.Parse(Environment.GetEnvironmentVariable("SIZE")??"260"),H=W;
             var sheet=new byte[times.Length*W*H*3];
             for(int f=0;f<times.Length;f++)
             {
                 var s=plan.At(times[f]);
                 var field=CloudField.From(plan,s);
                 bool each=Environment.GetEnvironmentVariable("FRAME_EACH")=="1";
-                Render(field,s,W,H,each?Math.Max(s.BoundRadius,plan.Fireball*1.2):frameR,each?(plan.Space?0:s.BoundCentre):frameY,(x,y,r,g,b)=>{int i=((y*times.Length*W)+f*W+x)*3;sheet[i]=r;sheet[i+1]=g;sheet[i+2]=b;});
+                Render(field,s,W,H,each?Math.Max(Math.Max(s.CapHeight,s.CapRadius)*0.75,plan.Fireball*1.2):frameR,each?(plan.Space?0:0.5*(s.CapHeight-Math.Min(s.Ground,s.CapHeight))):frameY,(x,y,r,g,b)=>{int i=((y*times.Length*W)+f*W+x)*3;sheet[i]=r;sheet[i+1]=g;sheet[i+2]=b;});
             }
             Png(Path.Combine(dir,c.name+".png"),times.Length*W,H,sheet);
-            Console.WriteLine($"{c.name}: fireball {plan.Fireball:0} m, top {plan.Top:0} m, rise {plan.RiseSeconds:0} s, life {plan.Life:0} s");
+            Console.WriteLine($"{c.name}: fireball {plan.Fireball:0} m, top {plan.Top:0} m, rise {plan.RiseSeconds:0.#} s, life {plan.Life:0} s, shock {plan.ShockSeconds:0.##} s");
         }
     }
     static void Render(CloudField field,BlastCloudState s,int W,int H,double frameR,double frameY,Action<int,int,byte,byte,byte> put)
@@ -65,7 +66,7 @@ static class Program
                     if(t1>t0)
                     {
                         float jit=Frac(MathF.Sin(x*12.9898f+y*78.233f)*43758.5453f);
-                        field.March(eye,d,t0,t1,56,jit,out F3 cc,out float a);
+                        field.March(eye,d,t0,t1,72,jit,out F3 cc,out float a);
                         col=bg*(1-a)+cc;
                     }
                 }

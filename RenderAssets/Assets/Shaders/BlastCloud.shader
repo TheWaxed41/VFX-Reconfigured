@@ -8,7 +8,12 @@ Shader "VFXReconfigured/BlastCloud"
     //    glows from white-hot to the look's cool colour as it cools; its smoke is lit by the sun (two samples towards it
     //    for its shadow) and the sky;
     //  - the stem: drawn up from the ground under a burst near it;
-    //  - light with no density: the ionised air's halo round a young antimatter fireball; in space, the plasma shell.
+    //  - light with no density: the ionised air's halo round a young antimatter fireball; in space, the plasma shell;
+    //  - (1.2.2) the shock: a thin condensation dome racing out, and the dust it throws up rolling out along the ground;
+    //  - (1.2.2) the flash, on the near camera only: the screen washed white and a glare round the burst, less of both
+    //    where the scene hides the burst;
+    //  - (1.2.2) its noise from a tileable 3D volume (_BcNoise, Core/CloudNoise.cs): large lumps and billows, then fine
+    //    billows eating into the edges.
     // tools/CloudPreview/CloudField.cs is a C# copy of this field (for tuning on the CPU): keep the two the same.
     Properties
     {
@@ -27,6 +32,10 @@ Shader "VFXReconfigured/BlastCloud"
         _BcSun ("Sun direction (cloud frame), -", Vector) = (0.5,0.8,0.3,1)
         _BcSunCol ("Sun colour", Color) = (1,0.96,0.9,1)
         _BcSky ("Sky light", Color) = (0.45,0.55,0.7,1)
+        _BcShock ("Shock radius, strength, surge radius, surge height", Vector) = (0,0,0,1)
+        _BcFlash ("Wash, glare, surge strength, -", Vector) = (0,0,0,0)
+        _BcOrigin ("The burst (world), near camera", Vector) = (0,0,0,0)
+        _BcNoise ("Noise volume", 3D) = "" {}
     }
     SubShader
     {
@@ -44,7 +53,9 @@ Shader "VFXReconfigured/BlastCloud"
             UNITY_DECLARE_DEPTH_TEXTURE(_CameraDepthTexture);
             float4x4 _BcFrame;
             float4 _BcShape0, _BcShape1, _BcHeat, _BcShell, _BcTime, _BcBound, _BcClip;
-            float4 _BcHot, _BcWarm, _BcCool, _BcAlbedo, _BcHaloCol, _BcSun, _BcSunCol, _BcSky;
+            float4 _BcHot, _BcWarm, _BcCool, _BcAlbedo, _BcHaloCol, _BcSun, _BcSunCol, _BcSky, _BcShock, _BcFlash, _BcOrigin;
+            sampler3D _BcNoise;
+            static const float3 DustCol=float3(0.62,0.56,0.48);
             struct v2f { float4 pos:SV_POSITION; float3 view:TEXCOORD0; float4 screen:TEXCOORD1; };
             v2f vert(float4 vertex:POSITION)
             {
@@ -56,60 +67,60 @@ Shader "VFXReconfigured/BlastCloud"
                 o.screen=ComputeScreenPos(o.pos);
                 return o;
             }
-            float Hash(float3 p)
+            // Density (0..1) at p (cloud frame, metres), the fire's temperature there (0..1) and how much of it is dust (0..1).
+            float Density(float3 p,bool detail,out float heat,out float dust)
             {
-                p=frac(p*0.3183099+0.1)*17;
-                return frac(p.x*p.y*p.z*(p.x+p.y+p.z));
-            }
-            float Noise(float3 p)
-            {
-                float3 i=floor(p), f=p-i;
-                float3 u=f*f*(3-2*f);
-                float n000=Hash(i), n100=Hash(i+float3(1,0,0)), n010=Hash(i+float3(0,1,0)), n110=Hash(i+float3(1,1,0));
-                float n001=Hash(i+float3(0,0,1)), n101=Hash(i+float3(1,0,1)), n011=Hash(i+float3(0,1,1)), n111=Hash(i+float3(1,1,1));
-                float a=lerp(n000,n100,u.x), b=lerp(n010,n110,u.x), c=lerp(n001,n101,u.x), d=lerp(n011,n111,u.x);
-                return lerp(lerp(a,b,u.y),lerp(c,d,u.y),u.z);
-            }
-            float Fbm(float3 p,int octaves)
-            {
-                float s=0, a=0.5, n=0;
-                for(int k=0;k<3;k++)
-                {
-                    if(k<octaves) { s+=a*Noise(p); n+=a; }
-                    p=p*2.03+float3(1.7,9.2,3.1); a*=0.5;
-                }
-                return s/n;
-            }
-            // Density (0..1) at p (cloud frame, metres) and the fire's temperature there (0..1).
-            float Density(float3 p,int octaves,out float heat)
-            {
-                heat=0;
+                heat=0; dust=0;
                 if(_BcShell.w>0.5) return 0;
                 float R=max(_BcShape0.y,0.5), capH=_BcShape0.x, roll=_BcShape0.z, ground=_BcShape0.w;
                 float3 q=p-float3(0,capH,0);
                 float rxz=length(q.xz);
-                float M=0.45*R*roll, m=R-M;
-                float sq=1+0.2*roll;
-                float dy=q.y*sq, dr=rxz-M;
+                // The cap: a ball that flattens and rolls into a thick ring (its gas up the outside, in over the top).
+                float M=0.42*R*roll, m=R-M;
+                float dy=q.y*(1+0.2*roll)*(q.y<0?1+0.35*roll:1), dr=rxz-M;
                 float dt=sqrt(dr*dr+dy*dy)/m;                       // 0 on the cap's core (ring), 1 at its surface
-                // (the gas rolls: up the outside, in over the top, as the cap's noise drifts round its ring)
                 float seed=_BcTime.y, age=_BcTime.x;
-                float3 np=p*(2.4/R)+float3(seed,seed*0.37,seed*0.71)+float3(0,-0.25*age*saturate(roll+0.2)/max(1,R/200),0);
-                float n=Fbm(np,octaves);
-                float cap=saturate((1-dt)*2.6+(n-0.5)*(2.4+1.2*saturate(q.y/R)));   // (lumpier on top)
-                float d=cap;
-                heat=_BcHeat.x*(0.55+0.45*saturate(1.2-dt))*(0.8+0.4*n);      // (hot right through while young; the core keeps it longest)
-                heat=max(heat,_BcHeat.x*_BcHeat.x);
+                float3 np=p*(1/(1.6*R))+float3(seed,seed*0.37,seed*0.71)+float3(0,-0.04*age*saturate(roll+0.2)/max(1,R/300),0);
+                float4 n0=tex3Dlod(_BcNoise,float4(np,0));
+                float pw=0.55*n0.r+0.45*n0.g;                       // (large lumps and billows)
+                float d=saturate((1-dt)*2.4+(pw-0.5)*(2.4+1.4*saturate(q.y/R)));   // (lumpier on top)
+                heat=_BcHeat.x*(0.55+0.45*saturate(1.2-dt))*(0.8+0.4*pw);       // (hot right through while young; the core keeps it longest)
+                heat=max(heat,_BcHeat.x*_BcHeat.x)*(d>0?1:0);
+                float above=p.y+ground;
                 float stemR=_BcShape1.x, stemTop=_BcShape1.y, stemS=_BcShape1.z;
-                if(stemS>0.001&&p.y<stemTop&&p.y>-ground)
+                if(stemS>0.001&&p.y<stemTop&&above>0)
                 {
-                    float above=p.y+ground;
-                    float rs=stemR*(1+1.6*exp(-above/(0.35*R)));
-                    float ns=Fbm(np*1.3+float3(4.1,0,2.3),octaves);
-                    float stem=saturate((1-rxz/rs)*2.2+(ns-0.5)*2.2)*stemS*smoothstep(stemTop,stemTop-0.4*R,p.y);
-                    d=max(d,stem*0.85);
+                    float rs=stemR*(1+1.4*exp(-above/(0.3*R)));
+                    float stem=saturate((1-rxz/rs)*2.2+(pw-0.5)*2.4)*stemS*smoothstep(stemTop,stemTop-0.5*R,p.y);
+                    d=max(d,stem*0.9);
                 }
-                return d*_BcShape1.w;
+                d*=_BcShape1.w;
+                // The dust thrown up and rolling out along the ground.
+                float surgeR=_BcShock.z, surgeH=max(_BcShock.w,0.1), surgeS=_BcFlash.z;
+                if(surgeS>0.001&&above>-1&&above<1.8*surgeH)
+                {
+                    float rp=length(p.xz);
+                    float a=(rp-0.6*surgeR)/(0.45*surgeR), b=above/surgeH;
+                    float surge=saturate((1-(a*a+b*b))*1.6+(pw-0.5)*3)*surgeS*0.55;
+                    if(surge>d) { dust=1; d=surge; }
+                }
+                if(detail&&d>0.001&&d<1)
+                {
+                    // (fine billows eat into the edges: cauliflower)
+                    float nb=tex3Dlod(_BcNoise,float4(np*3.1+float3(0.31,0.17,0.53),0)).b;
+                    float na=tex3Dlod(_BcNoise,float4(np*7.3+float3(0.71,0.43,0.29),0)).a;
+                    float det=0.65*nb+0.35*na;
+                    d=saturate(d*(1.35-0.9*(1-det))-0.12*(1-det));
+                }
+                // The condensation dome: a thin, frayed white shell racing out.
+                float shockR=_BcShock.x, shockS=_BcShock.y;
+                if(shockS>0.001&&above>0)
+                {
+                    float x=(length(p)-shockR)/(0.06*max(shockR,1));
+                    float dome=saturate((1-x*x)*1.2+(pw-0.5)*2.5)*shockS*0.45;
+                    if(dome>d) { dust=0; heat=0; d=dome; }
+                }
+                return d;
             }
             // Light added along the ray without density (the ionised air's halo; in space the plasma shell and its core).
             float3 FreeLight(float3 p)
@@ -131,11 +142,38 @@ Shader "VFXReconfigured/BlastCloud"
             {
                 return t>0.5?lerp(_BcWarm.rgb,_BcHot.rgb,(t-0.5)*2):lerp(_BcCool.rgb,_BcWarm.rgb,t*2);
             }
+            // The flash: the screen washed white, a glare round the burst (less of both where the scene hides it).
+            float3 Flash(float3 dw)
+            {
+                if(_BcOrigin.w<0.5||(_BcFlash.x<0.002&&_BcFlash.y<0.002)) return 0;
+                float3 to=_BcOrigin.xyz-_WorldSpaceCameraPos;
+                float dist=max(length(to),1);
+                float ang=acos(clamp(dot(dw,to/dist),-1,1));
+                float vis=1;
+                float4 oc=mul(UNITY_MATRIX_VP,float4(_BcOrigin.xyz,1));
+                if(oc.w>0)
+                {
+                    float4 sp=ComputeScreenPos(oc);
+                    float2 uv=sp.xy/sp.w;
+                    if(uv.x>0&&uv.x<1&&uv.y>0&&uv.y<1)
+                    {
+                        float z=LinearEyeDepth(SAMPLE_DEPTH_TEXTURE_LOD(_CameraDepthTexture,float4(uv,0,0)));
+                        // (beyond this camera's range: hidden only by something nearer than its far end)
+                        bool beyond=oc.w>_BcClip.y*0.98;
+                        vis=beyond?(z<_BcClip.y*0.97?0.15:1):(z<oc.w*0.97?0.15:1);
+                    }
+                }
+                float w=max(atan(_BcTime.z/2.2/dist),0.004);      // (the fireball's angular radius)
+                float glare=_BcFlash.y*vis*(3*exp(-ang*ang/(w*w))+0.35/(1+ang*ang/(0.012+4*w*w)));
+                float wash=_BcFlash.x*(0.3+0.7*vis)*1.3;
+                return _BcHot.rgb*(glare+wash);
+            }
             float4 frag(v2f i):SV_Target
             {
                 float3 dv=normalize(i.view);
                 // (to the cloud's frame: rotations only, so distances along the ray are the same in both)
                 float3 dw=mul(transpose((float3x3)UNITY_MATRIX_V),dv);
+                float3 flash=Flash(normalize(dw));
                 float3 d=normalize(mul((float3x3)_BcFrame,dw));
                 float3 o=mul(_BcFrame,float4(_WorldSpaceCameraPos,1)).xyz;
                 float eye=LinearEyeDepth(SAMPLE_DEPTH_TEXTURE_PROJ(_CameraDepthTexture,UNITY_PROJ_COORD(i.screen)));
@@ -143,16 +181,16 @@ Shader "VFXReconfigured/BlastCloud"
                 // The bounding sphere.
                 float3 oc=o-float3(0,_BcBound.x,0);
                 float b=dot(oc,d), c=dot(oc,oc)-_BcBound.y*_BcBound.y, disc=b*b-c;
-                if(disc<=0) return 0;
+                if(disc<=0) return float4(flash,0);
                 float sq=sqrt(disc);
                 // (only the part of the ray in this camera's depth range: the far camera draws the rest, first)
                 float perZ=1/max(-dv.z,1e-4);
                 float s0=max(max(-b-sq,0),_BcClip.x*perZ), s1=min(min(-b+sq,scene),_BcClip.y*perZ);
-                if(s1<=s0) return 0;
-                const int N=48;
+                if(s1<=s0) return float4(flash,0);
+                const int N=64;
                 float ds=(s1-s0)/N;
                 float jit=frac(sin(dot(i.pos.xy,float2(12.9898,78.233)))*43758.5453);
-                float R=max(_BcShape0.y,0.5), sigma=6/R, a=0.3*R;
+                float R=max(_BcShape0.y,0.5), sigma=7/R, a=0.25*R;
                 float3 L=_BcSun.xyz;
                 float phase=0.55+0.45*dot(d,L);
                 float3 col=0; float T=1;
@@ -161,21 +199,22 @@ Shader "VFXReconfigured/BlastCloud"
                     if(T<0.01) break;
                     float3 p=o+d*(s0+(k+jit)*ds);
                     col+=FreeLight(p)*(T*ds);
-                    float heat;
-                    float dens=Density(p,3,heat);
+                    float heat, dust;
+                    float dens=Density(p,true,heat,dust);
                     if(dens<=0.002) continue;
                     float ab=1-exp(-sigma*dens*ds);
-                    float h1,h2;
-                    float l1=Density(p+L*a,2,h1), l2=Density(p+L*(2*a),2,h2);
-                    float lit=exp(-sigma*(l1+l2)*a*1.2);
+                    float h1,h2,u1,u2;
+                    float l1=Density(p+L*a,false,h1,u1), l2=Density(p+L*(2.5*a),false,h2,u2);
+                    float lit=exp(-sigma*(l1*a+l2*1.5*a)*1.1);
                     float up=saturate(0.5+0.5*(p.y-_BcShape0.x)/R);
-                    float3 scatter=_BcAlbedo.rgb*(_BcSunCol.rgb*(lit*phase*1.1*_BcSun.w)+_BcSky.rgb*(0.5+0.3*up));
+                    float3 alb=lerp(_BcAlbedo.rgb,DustCol,dust);
+                    float3 scatter=alb*(_BcSunCol.rgb*(lit*phase*1.15*_BcSun.w)+_BcSky.rgb*(0.45+0.35*up));
                     float core=saturate(1-dens*0.2)*saturate(1.3-length(p-float3(0,_BcShape0.x,0))/R);
-                    float3 fire=FireColour(heat)*(_BcHeat.y*(_BcHeat.w*core+2.8*heat*heat));
+                    float3 fire=FireColour(heat)*(_BcHeat.y*(_BcHeat.w*core+3.5*heat*heat));
                     col+=(scatter+fire)*(T*ab);
                     T*=1-ab;
                 }
-                return float4(max(col,0),1-T);
+                return float4(max(col,0)+flash,1-T);
             }
             ENDCG
         }

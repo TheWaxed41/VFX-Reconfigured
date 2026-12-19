@@ -24,15 +24,18 @@ namespace VFXReconfigured.Core
         public float Seed;
 
         public bool Space { get { return Air<0.03; } }
-        double Kt { get { return Numbers.Clamp(Kilotons,1e-7,1e5); } }
-        public double Fireball { get { return Numbers.Clamp(61*Math.Pow(Kt,0.4),4,3000)*(1+0.5*(1-Numbers.Clamp(Air,0,1))); } }
+        double Kt { get { return Numbers.Clamp(Kilotons,1e-7,1e6); } }
+        public double Fireball { get { return Numbers.Clamp(61*Math.Pow(Kt,0.4),4,6000)*(1+0.5*(1-Numbers.Clamp(Air,0,1))); } }
         public double GrowSeconds { get { return Numbers.Clamp(0.12*Math.Pow(Kt,0.2),0.04,0.8); } }
-        public double CoolSeconds { get { return 0.8+1.2*Math.Pow(Kt,0.2); } }
+        public double CoolSeconds { get { return Math.Min(0.8+1.2*Math.Pow(Kt,0.2),15); } }
         public double Top { get { return Math.Max(3*Fireball,Math.Min(3000*Math.Pow(Kt,0.25),40000)*Numbers.Clamp(1.2*Air,0.2,1)); } }
-        public double RiseSpeed { get { return Numbers.Clamp(60*Math.Pow(Kt,0.15),20,250); } }   // (faster than life: a game's minute, not ten)
-        public double RiseSeconds { get { return Top/RiseSpeed; } }
+        // (1.2.2) The rise's time scale: the cloud reaches 60% of its top at 2x, 90% at 4x (a game's half-minute for a big
+        // one, not the real ten minutes, so the mushroom forms while it's watched).
+        public double RiseSeconds { get { return Numbers.Clamp(5*Math.Pow(Kt,0.1),4,24); } }
         public double CapFinal { get { return Math.Max(1.4*Fireball,0.3*Top); } }
-        public double Life { get { return Space?4.5:Numbers.Clamp(4*RiseSeconds,30,240); } }
+        public double Life { get { return Space?4.5:Numbers.Clamp(8*RiseSeconds,30,240); } }
+        // The shock's time scale: the condensation dome round the fireball and the dust it throws off the ground.
+        public double ShockSeconds { get { return Numbers.Clamp(0.6*Math.Pow(Kt,0.15),0.4,5); } }
         // How much of a stem it draws up: a burst within about three fireballs of the ground.
         public double StemShare { get { return Numbers.Clamp(1.3-Height/(3*Fireball),0,1); } }
 
@@ -44,6 +47,9 @@ namespace VFXReconfigured.Core
             double rf=Fireball, grow=GrowSeconds;
             double formed=1-Math.Exp(-age/grow);
             s.Flash=Math.Exp(-age/0.12);
+            // The screen's white-out and the glare round the burst (drawn over everything, on the near camera).
+            s.Wash=Math.Exp(-age/0.35);
+            s.Glare=Math.Exp(-age/(3*grow+0.6));
             if(Space)
             {
                 // A glowing plasma shell out to four fireball radii, fading; a hot core that dies within a second.
@@ -54,28 +60,42 @@ namespace VFXReconfigured.Core
                 s.Heat=Math.Exp(-age/0.3);
                 s.Glow=s.Heat;
                 s.Smoke=0;
+                s.Wash*=0.5;
                 s.BoundCentre=0; s.BoundRadius=Math.Max(s.ShellRadius+s.ShellThickness,s.CapRadius)*1.1+1;
                 return s;
             }
-            double after=Math.Max(0,age-2*grow), rise=RiseSeconds;
-            double risen=1-Math.Exp(-after/rise);
+            double after=Math.Max(0,age-2*grow), x=after/RiseSeconds;
+            double risen=1-(1+x)*Math.Exp(-x);                 // (starts still, rises fastest at 1x, slows near the top)
             s.CapHeight=Top*risen;
-            s.CapRadius=rf*formed+(CapFinal-rf)*risen;
-            s.Roll=Smooth(0,1,after/(0.18*rise));
+            s.CapRadius=rf*formed+(CapFinal-rf)*Math.Min(1,1.15*risen);
+            s.Roll=Smooth(0.25,1.5,x);
             double ground=Height<1e8?Height:1e9;
             s.Ground=ground;
-            s.StemStrength=StemShare*Smooth(0.05,0.6,after/rise);
-            s.StemRadius=0.22*s.CapRadius;
-            s.StemTop=s.CapHeight-0.3*s.CapRadius;
+            s.StemStrength=StemShare*Smooth(0.35,1.8,x);
+            s.StemRadius=0.3*s.CapRadius;
+            s.StemTop=s.CapHeight;   // (fading out over the half radius below: into the cap's underside)
             s.Heat=Math.Exp(-age/CoolSeconds);
-            s.Glow=Look==CloudLook.Mushroom?Math.Max(s.Heat,0.55*Math.Exp(-age/(6*CoolSeconds))):Math.Max(s.Heat,0.3*Math.Exp(-age/(5*CoolSeconds)));
+            s.Glow=Look==CloudLook.Mushroom?Math.Max(s.Heat,0.6*Math.Exp(-age/(20*CoolSeconds))):Math.Max(s.Heat,0.3*Math.Exp(-age/(5*CoolSeconds)));
             s.Halo=Look==CloudLook.Antimatter?Math.Exp(-age/0.6)*Numbers.Clamp(Air,0,1):0;
             s.Smoke=1-Smooth(0.7*Life,Life,age);
+            // The shock: a thin white condensation dome racing out from the fireball and gone in a few seconds; near the
+            // ground, a ring of dust thrown up and rolling outward (the base surge), settling over the cloud's life.
+            double ts=ShockSeconds;
+            s.ShockRadius=rf*(1.05+5*(1-Math.Exp(-age/(2.5*ts))));
+            s.ShockStrength=Numbers.Clamp(Air,0,1)*Smooth(0,0.15*ts,age)*Math.Exp(-age/(1.2*ts));
+            double nearGround=Numbers.Clamp(1.5-Height/(2*rf),0,1);
+            s.SurgeRadius=rf*(0.9+3.4*(1-Math.Exp(-age/(3*ts))));
+            s.SurgeHeight=0.05*rf+0.07*s.SurgeRadius;
+            s.SurgeStrength=nearGround*Smooth(0,0.6*ts,age)*(1-Smooth(0.45*Life,Life,age));
             double bottom=s.StemStrength>0.01?-Math.Min(ground,s.CapHeight+s.CapRadius):s.CapHeight-1.2*s.CapRadius;
             double top=s.CapHeight+1.1*s.CapRadius;
-            if(s.Halo>0.01) { bottom=Math.Min(bottom,-2.3*rf*formed); top=Math.Max(top,2.3*rf*formed); }
+            double side=1.4*s.CapRadius;
+            if(s.Halo>0.01) { bottom=Math.Min(bottom,-2.3*rf*formed); top=Math.Max(top,2.3*rf*formed); side=Math.Max(side,2.3*rf*formed); }
+            if(s.ShockStrength>0.01) { double r=1.15*s.ShockRadius; bottom=Math.Min(bottom,-Math.Min(r,ground)); top=Math.Max(top,r); side=Math.Max(side,r); }
+            if(s.SurgeStrength>0.01) { bottom=Math.Min(bottom,-ground); top=Math.Max(top,-ground+1.5*s.SurgeHeight); side=Math.Max(side,1.3*s.SurgeRadius); }
             s.BoundCentre=0.5*(bottom+top);
-            s.BoundRadius=Math.Max(0.5*(top-bottom),1.4*s.CapRadius)*1.05+1;
+            double half=0.5*(top-bottom);
+            s.BoundRadius=Math.Sqrt(half*half+side*side)*1.02+1;
             return s;
         }
         static double Smooth(double a,double b,double x) { double t=Numbers.Clamp((x-a)/(b-a),0,1); return t*t*(3-2*t); }
@@ -88,12 +108,13 @@ namespace VFXReconfigured.Core
             if(Look==CloudLook.Mushroom)
             {
                 hot=new Vec3(0.92,1,0.82); warm=new Vec3(0.35,1,0.25); cool=new Vec3(0.08,0.42,0.06);
-                smoke=new Vec3(0.16,0.3,0.12); halo=new Vec3(0.4,1,0.35);
+                smoke=new Vec3(0.2,0.32,0.16); halo=new Vec3(0.4,1,0.35);
             }
             else
             {
-                hot=new Vec3(1,0.96,1); warm=new Vec3(0.8,0.6,1); cool=new Vec3(0.45,0.25,0.8);
-                smoke=new Vec3(0.86,0.85,0.9); halo=new Vec3(0.55,0.5,1);
+                // (1.2.2: the cooled cloud pale, not violet: violet only in the fire's glow)
+                hot=new Vec3(1,0.97,1); warm=new Vec3(0.85,0.72,1); cool=new Vec3(0.5,0.32,0.85);
+                smoke=new Vec3(0.9,0.89,0.92); halo=new Vec3(0.55,0.5,1);
             }
         }
     }
@@ -108,6 +129,9 @@ namespace VFXReconfigured.Core
         public double Ground;                              // the ground's depth below the burst (m)
         public double Heat, Glow, Halo, Smoke;             // 0..1: the fire's temperature, its light, the ionised air, the smoke left
         public double ShellRadius, ShellThickness, ShellGlow;   // in space
+        public double Wash, Glare;                         // 1.2.2: the flash's white-out of the screen and glare round the burst
+        public double ShockRadius, ShockStrength;          // the condensation dome
+        public double SurgeRadius, SurgeHeight, SurgeStrength;   // the dust ring along the ground
         public double BoundCentre, BoundRadius;            // a sphere round it all (centre on the axis)
     }
 }
