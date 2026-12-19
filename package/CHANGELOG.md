@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.1
+- Fixed the shader bundle build: the new BlastCloud shader's property defaults used scientific notation, which Unity's
+  shader parser rejects, so 1.2.0's bundle couldn't be built.
+- The log now says why an antimatter or mushroom explosion falls back on VEFX's recoloured one.
+
 ## 1.2.0
 - Far Future Weaponry's antimatter weapons and Mushroom Bomb have an explosion of their own, drawn by this addon in
   place of VEFX's recoloured one (VEFX's is taken away; VGFX's ground effects stay): a ray-marched cloud with a blinding

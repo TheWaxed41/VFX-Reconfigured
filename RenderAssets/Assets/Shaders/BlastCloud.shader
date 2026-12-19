@@ -12,13 +12,13 @@ Shader "VFXReconfigured/BlastCloud"
     // tools/CloudPreview/CloudField.cs is a C# copy of this field (for tuning on the CPU): keep the two the same.
     Properties
     {
-        _BcShape0 ("Cap height, cap radius, roll, ground depth", Vector) = (0,100,0,1e9)
+        _BcShape0 ("Cap height, cap radius, roll, ground depth", Vector) = (0,100,0,1000000)
         _BcShape1 ("Stem radius, stem top, stem strength, smoke", Vector) = (0,0,0,1)
         _BcHeat ("Heat, glow, halo, glow floor", Vector) = (1,1,0,0.1)
         _BcShell ("Shell radius, thickness, glow, space", Vector) = (0,1,0,0)
         _BcTime ("Age, seed, halo radius, -", Vector) = (0,0,100,0)
         _BcBound ("Bound centre height, radius, -, -", Vector) = (0,200,0,0)
-        _BcClip ("This camera's depth range: from, to (m)", Vector) = (0,1e9,0,0)
+        _BcClip ("This camera's depth range: from, to (m)", Vector) = (0,1000000,0,0)
         _BcHot ("Hot fire", Color) = (1,0.96,1,1)
         _BcWarm ("Warm fire", Color) = (0.8,0.6,1,1)
         _BcCool ("Cool fire", Color) = (0.45,0.25,0.8,1)
