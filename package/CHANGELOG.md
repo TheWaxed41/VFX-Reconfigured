@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.2
+- **Ground fog** under the Mushroom Bomb's lingering cloud: a low, thin grey-green fog that hugs the ground and follows
+  the hills. It's faint seen from above and thickens toward the horizon, about half fogged 2 km off at ground level.
+  It's lit by what light gets through the cloud, so it lifts the shadowed ground rather than darkening it further.
+- **Lighter under the cloud:**
+  - Its shadow is a little lighter.
+  - Its underside is now a dark grey, lit by light scattered through it and by the sky. It was nearly black from
+    below.
+
 ## 1.3.1
 - **Thunder** after the lightning. It reaches you at the speed of sound (half a minute from a flash 10 km off), quieter
   and more muffled the farther away it is, and can't be heard past 30 km. Close by it's a sharp crack and then the

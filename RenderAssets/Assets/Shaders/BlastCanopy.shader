@@ -6,6 +6,10 @@ Shader "VFXReconfigured/BlastCanopy"
     //  pass 0: what's under it: the scene darkened and tinted green by the sunlight the deck stops on its way to each
     //          point, and the sky's light it stops overhead (multiplied in: Blend DstColor Zero); lightning flashes light
     //          the ground under them;
+    //  pass 2: (1.3.2, drawn between them) a low, thin fog on the ground under it: thickest at the ground, thinning out
+    //          over a couple of hundred metres above each point's own ground (so it follows the hills), so it is faint
+    //          seen from above and thicker towards the horizon; a soft grey-green, lit by what light gets through, so it
+    //          lifts the shadowed ground rather than darkening it further;
     //  pass 1: the deck: a thick, lumpy, dark layer (its underside sagging in lumps), lit from above by the sun, dark
     //          beneath, lit from inside by lightning.
     // Its noise is the blast cloud's (_BcNoise, Core/CloudNoise.cs).
@@ -18,15 +22,16 @@ Shader "VFXReconfigured/BlastCanopy"
         _CnSun ("Sun direction (deck frame), daylight", Vector) = (0.5,0.8,0.3,1)
         _CnSunCol ("Sun colour", Color) = (1,0.96,0.9,1)
         _CnSky ("Sky light", Color) = (0.45,0.55,0.7,1)
-        _CnTint ("Its shadow: what the sunlight it stops leaves", Color) = (0.36,0.43,0.33,1)
-        _CnAlbedo ("Its colour", Color) = (0.2,0.25,0.18,1)
+        _CnTint ("Its shadow: what the sunlight it stops leaves", Color) = (0.42,0.48,0.4,1)
+        _CnFog ("Ground fog: thinning height (m), density per metre at the ground, -, -", Vector) = (250,0.0003,0,0)
+        _CnAlbedo ("Its colour", Color) = (0.25,0.29,0.23,1)
         _BcNoise ("Noise volume", 3D) = "" {}
     }
     CGINCLUDE
     #include "UnityCG.cginc"
     UNITY_DECLARE_DEPTH_TEXTURE(_CameraDepthTexture);
     float4x4 _CnFrame;
-    float4 _CnShape, _CnLook, _CnBound, _CnClip, _CnSun, _CnSunCol, _CnSky, _CnTint, _CnAlbedo;
+    float4 _CnShape, _CnLook, _CnBound, _CnClip, _CnSun, _CnSunCol, _CnSky, _CnTint, _CnAlbedo, _CnFog;
     float4 _CnBolts[4], _CnBoltCols[4];   // lightning: where (deck frame), radius; colour x brightness
     sampler3D _BcNoise;
     struct v2f { float4 pos:SV_POSITION; float3 view:TEXCOORD0; float4 screen:TEXCOORD1; };
@@ -118,6 +123,41 @@ Shader "VFXReconfigured/BlastCanopy"
             }
             ENDCG
         }
+        // 2: the ground fog under it (premultiplied: the scene blended towards the fog's colour).
+        Pass
+        {
+            Cull Off ZWrite Off ZTest Always
+            Blend One OneMinusSrcAlpha
+            CGPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma target 3.0
+            #pragma only_renderers d3d11 glcore metal
+            float4 frag(v2f i):SV_Target
+            {
+                float3 o,d; float scene,eye,perZ;
+                Ray(i,o,d,scene,eye,perZ);
+                if(eye>=_ProjectionParams.z*0.995||eye<_CnClip.x||eye>=_CnClip.y*0.995) return 0;
+                float3 p=o+d*scene;
+                float cover=Cover(p)*_CnLook.x;
+                if(cover<=0.001) return 0;
+                // Along the ray, fog thinning by e every _CnFog.x metres above the ground at p: in closed form for a
+                // straight ray from p (height 0) up to the camera (height rise).
+                float H=_CnFog.x, rise=max(Alt(o)-Alt(p),0);
+                float along=rise>1?H/rise*(1-exp(-rise/H)):1;
+                float fog=(1-exp(-_CnFog.y*scene*along))*cover*0.85;
+                // Its light: what the deck lets through (as pass 0), never dark: a soft grey-green.
+                float3 L=_CnSun.xyz;
+                float3 oc=p-Centre();
+                float Rm=_CnShape.x+_CnShape.y;
+                float b=dot(oc,L), c=dot(oc,oc)-Rm*Rm, disc=b*b-c, through=1;
+                if(disc>0) { float t=c<0?-b+sqrt(disc):0; float3 q=p+L*t; through=exp(-_CnLook.y*Cover(q)*_CnLook.x*min(1/max(dot(L,normalize(q-Centre())),0.12),4)); }
+                float day=0.2+0.8*_CnSun.w;
+                float3 col=lerp(float3(0.44,0.49,0.44),float3(0.78,0.8,0.78)*_CnSunCol.rgb,through)*day+BoltLight(p,3)*0.3;
+                return float4(col*fog,fog);
+            }
+            ENDCG
+        }
         // 1: the deck.
         Pass
         {
@@ -191,8 +231,8 @@ Shader "VFXReconfigured/BlastCanopy"
                     // (the sunlight in it: through the deck above, from its top)
                     // (1.3.1: and the light scattered on through it, many times over: a soft second term)
                     float tau=_CnLook.y*_CnLook.x*saturate((top-alt)/max(top-bot,1))/max(lUp,0.15);
-                    float sun=(0.65*exp(-tau)+0.35*exp(-0.2*tau))*_CnSun.w*saturate(lUp*4+0.3);
-                    float amb=0.4+0.6*saturate((alt-bot)/max(top-bot,1));    // (darker underneath)
+                    float sun=(0.6*exp(-tau)+0.4*exp(-0.1*tau))*_CnSun.w*saturate(lUp*4+0.3);
+                    float amb=0.9+0.3*saturate((alt-bot)/max(top-bot,1));    // (1.3.2: a dark grey underneath, not black)
                     float3 c=_CnAlbedo.rgb*(_CnSunCol.rgb*(sun*phase*1.3)+_CnSky.rgb*(amb*0.8))+BoltLight(p,1)*3;
                     col+=c*(T*ab);
                     T*=1-ab;

@@ -96,6 +96,7 @@ static class Program
             ("edge",new F3(205000,2000,0),new F3(-1,0.06f,0),35),
             ("above",new F3(0,150000,-150000),new F3(0,-0.75f,1),40),
             ("under-edge",new F3(70000,600,0),new F3(-1,0.12f,0.3f),60),
+            ("ground",new F3(20000,60,0),new F3(-1,0.02f,0.2f),70),
         };
         int W=int.Parse(Environment.GetEnvironmentVariable("SIZE")??"320"),H=W*3/4;
         var sheet=new byte[views.Length*W*H*3];
@@ -110,7 +111,7 @@ static class Program
                 // the ground: the planet's sphere
                 F3 oc=v.eye-new F3(0,-f.Rb,0); float b=F3.Dot(oc,d), c=F3.Dot(oc,oc)-f.Rb*f.Rb, disc=b*b-c;
                 float scene=1e9f; F3 bg=F3.Lerp(new F3(0.62f,0.72f,0.85f),new F3(0.25f,0.42f,0.7f),Math.Clamp(F3.Dot(d,(v.eye-new F3(0,-f.Rb,0)).Norm)*3,0,1));
-                if(disc>0){float t0=-b-MathF.Sqrt(disc); if(t0>0){scene=t0; F3 g=v.eye+d*t0; float lit=Math.Clamp(F3.Dot(f.Sun,(g-new F3(0,-f.Rb,0)).Norm),0,1); bg=new F3(0.3f,0.36f,0.22f)*(0.35f+0.65f*lit)*f.Under(g)+ (new F3(0.5f,0.6f,0.75f)*(1-MathF.Exp(-t0/120000f)))*0.5f;}}
+                if(disc>0){float t0=-b-MathF.Sqrt(disc); if(t0>0){scene=t0; F3 g=v.eye+d*t0; float lit=Math.Clamp(F3.Dot(f.Sun,(g-new F3(0,-f.Rb,0)).Norm),0,1); bg=new F3(0.3f,0.36f,0.22f)*(0.35f+0.65f*lit)*f.Under(g)+ (new F3(0.5f,0.6f,0.75f)*(1-MathF.Exp(-t0/120000f)))*0.5f; F3 fc=f.Fog(v.eye,g,t0,out float fa); bg=bg*(1-fa)+fc;}}
                 float jit=Frac(MathF.Sin(x*12.9898f+y*78.233f)*43758.5453f);
                 f.March(v.eye,d,scene,jit,out F3 cc,out float a);
                 F3 col=bg*(1-a)+cc; int i=((y*views.Length*W)+vi*W+x)*3; sheet[i]=B(col.x); sheet[i+1]=B(col.y); sheet[i+2]=B(col.z);

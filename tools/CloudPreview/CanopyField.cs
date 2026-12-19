@@ -5,7 +5,7 @@ sealed class CanopyField
 {
     public float Rb=600000, Mid, Half, R, Opacity=1, Depth=6, Seed=3.7f, Age;
     public F3 Sun=new F3(0.4f,0.8f,0.3f).Norm, SunCol=new F3(1,0.96f,0.9f), Sky=new F3(0.45f,0.55f,0.7f);
-    public F3 Tint=new F3(0.36f,0.43f,0.33f), Albedo=new F3(0.2f,0.25f,0.18f);
+    public F3 Tint=new F3(0.42f,0.48f,0.4f), Albedo=new F3(0.25f,0.29f,0.23f);
     public F3 BoltAt=new F3(0,-1e7f,0), BoltCol; public float BoltR=1;
     static readonly byte[] Vol=CloudNoise.Volume;
     F3 Centre=>new F3(0,-Rb,0);
@@ -27,6 +27,18 @@ sealed class CanopyField
         float overhead=MathF.Exp(-Depth*0.5f*Cover(p)*Opacity);
         F3 a=F3.Lerp(Tint,new F3(1,1,1),through), m=F3.Lerp(F3.Lerp(new F3(1,1,1),Tint,0.3f),new F3(1,1,1),overhead);
         return a*m+BoltLight(p,3)*(0.6f*(1-overhead));
+    }
+    // pass 2: the ground fog at p seen from o: its colour (premultiplied) and amount.
+    public float FogH=250, FogK=float.Parse(Environment.GetEnvironmentVariable("FOGK")??"0.0003");
+    public F3 Fog(F3 o,F3 p,float scene,out float fog)
+    {
+        fog=0; float cover=Cover(p)*Opacity; if(cover<=0.001f) return new F3(0,0,0);
+        float rise=MathF.Max(Alt(o)-Alt(p),0), along=rise>1?FogH/rise*(1-MathF.Exp(-rise/FogH)):1;
+        fog=(1-MathF.Exp(-FogK*scene*along))*cover*0.85f;
+        F3 oc=p-Centre; float Rm=Rb+Mid, b=F3.Dot(oc,Sun), c=F3.Dot(oc,oc)-Rm*Rm, disc=b*b-c, through=1;
+        if(disc>0){float t=c<0?-b+MathF.Sqrt(disc):0;F3 q=p+Sun*t;through=MathF.Exp(-Depth*Cover(q)*Opacity*MathF.Min(1/MathF.Max(F3.Dot(Sun,(q-Centre).Norm),0.12f),4));}
+        F3 col=F3.Lerp(new F3(0.44f,0.49f,0.44f),new F3(0.78f,0.8f,0.78f)*SunCol,through)+BoltLight(p,3)*0.3f;
+        return col*fog;
     }
     float Density(F3 p,float alt,out float top,out float bot)
     {
@@ -57,8 +69,8 @@ sealed class CanopyField
             float dens=Density(p,alt,out float top,out float bot); if(dens<=0.002f) continue;
             float ab=1-MathF.Exp(-sigma*dens*ds); float lUp=F3.Dot(Sun,(p-Centre).Norm);
             float tau=Depth*Opacity*Sat((top-alt)/MathF.Max(top-bot,1))/MathF.Max(lUp,0.15f);
-            float sun=(0.65f*MathF.Exp(-tau)+0.35f*MathF.Exp(-0.2f*tau))*Sat(lUp*4+0.3f);
-            float amb=0.4f+0.6f*Sat((alt-bot)/MathF.Max(top-bot,1));
+            float sun=(0.6f*MathF.Exp(-tau)+0.4f*MathF.Exp(-0.1f*tau))*Sat(lUp*4+0.3f);
+            float amb=0.9f+0.3f*Sat((alt-bot)/MathF.Max(top-bot,1));
             F3 c=Albedo*(SunCol*(sun*phase*1.3f)+Sky*(amb*0.8f))+BoltLight(p,1)*3;
             col=col+c*(T*ab); T*=1-ab;
         }
