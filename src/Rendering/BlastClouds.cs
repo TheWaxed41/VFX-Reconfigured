@@ -16,7 +16,7 @@ namespace VFXReconfigured.Rendering
     {
         sealed class Cloud
         {
-            public BlastCloudPlan Plan; public CelestialBody Body; public double Lat, Lon, Alt; public float Born;
+            public BlastCloudPlan Plan; public CelestialBody Body; public double Lat, Lon, Alt, Born;   // (1.3.4: born at this game time: a cloud lingering a day ages through time warp)
             public Light Light; public Vector3 At, Up; public BlastCloudState State;
             // (1.3) lightning in the Mushroom Bomb's cloud: where (cloud frame), how wide, when
             public Vector3 BoltAt; public float BoltR=1, BoltBorn=-9, BoltSeed, NextBolt;
@@ -37,7 +37,9 @@ namespace VFXReconfigured.Rendering
             WarmId=Shader.PropertyToID("_BcWarm"), CoolId=Shader.PropertyToID("_BcCool"), AlbedoId=Shader.PropertyToID("_BcAlbedo"),
             HaloColId=Shader.PropertyToID("_BcHaloCol"), SunId=Shader.PropertyToID("_BcSun"), SunColId=Shader.PropertyToID("_BcSunCol"),
             SkyId=Shader.PropertyToID("_BcSky"), BoltId=Shader.PropertyToID("_BcBolt"), BoltColId=Shader.PropertyToID("_BcBoltCol"), ShockId=Shader.PropertyToID("_BcShock"), FlashId=Shader.PropertyToID("_BcFlash"),
-            OriginId=Shader.PropertyToID("_BcOrigin"), AtmosId=Shader.PropertyToID("_BcAtmos"), NoiseId=Shader.PropertyToID("_BcNoise");
+            OriginId=Shader.PropertyToID("_BcOrigin"), AtmosId=Shader.PropertyToID("_BcAtmos"), NoiseId=Shader.PropertyToID("_BcNoise"),
+            HazeId=Shader.PropertyToID("_BcHaze"), HazeColId=Shader.PropertyToID("_BcHazeCol"), DeckFrameId=Shader.PropertyToID("_BcDeckFrame"),
+            Deck0Id=Shader.PropertyToID("_BcDeck0"), Deck1Id=Shader.PropertyToID("_BcDeck1");
         static Texture3D noise;
         // (1.2.2) The noise volume (Core/CloudNoise.cs), made once.
         internal static Texture3D Noise()
@@ -55,9 +57,16 @@ namespace VFXReconfigured.Rendering
         internal static void Add(BlastCloudPlan plan,Vector3 at,CelestialBody body)
         {
             if(!Available||body==null) return;
+            double lat,lon,alt;
+            body.GetLatLonAlt((Vector3d)at,out lat,out lon,out alt);
+            AddAt(plan,body,lat,lon,alt,Planetarium.GetUniversalTime());
+        }
+        // (1.3.4) a cloud born at this game time (one lingering with its deck, brought back with the save)
+        internal static void AddAt(BlastCloudPlan plan,CelestialBody body,double lat,double lon,double alt,double born)
+        {
+            if(!Available||body==null) return;
             if(clouds.Count>=MaxClouds) Remove(0);
-            var c=new Cloud { Plan=plan, Body=body, Born=Time.time };
-            body.GetLatLonAlt((Vector3d)at,out c.Lat,out c.Lon,out c.Alt);
+            var c=new Cloud { Plan=plan, Body=body, Born=born, Lat=lat, Lon=lon, Alt=alt };
             var go=new GameObject("VFXR blast light");
             c.Light=go.AddComponent<Light>();
             c.Light.type=LightType.Point; c.Light.shadows=LightShadows.None; c.Light.renderMode=LightRenderMode.ForcePixel;
@@ -75,7 +84,7 @@ namespace VFXReconfigured.Rendering
         // Every frame (Update): ages the clouds, places them and their lights.
         internal static void Tick()
         {
-            float now=Time.time;
+            double now=Planetarium.GetUniversalTime();
             for(int i=clouds.Count-1;i>=0;i--)
             {
                 Cloud c=clouds[i];
@@ -105,7 +114,8 @@ namespace VFXReconfigured.Rendering
             if(c.Plan.Look!=CloudLook.Mushroom||c.Plan.Space||!Lightning.Enabled||TimeWarp.CurrentRate>4) return;
             float now=Time.time;
             if(s.Age<1.2*c.Plan.RiseSeconds||s.Smoke<0.4*c.Plan.Thickness||now<c.NextBolt) return;
-            c.NextBolt=now+0.8f+2.2f*Lightning.Next();
+            // (1.3.4: less often once its fire is out and it just hangs there)
+            c.NextBolt=now+(0.8f+2.2f*Lightning.Next())*(s.Age>c.Plan.ActiveLife?4:1);
             float R=(float)s.CapRadius, a=Lightning.Next()*2*Mathf.PI;
             bool cap=Lightning.Next()<0.7f||s.StemStrength<0.3;
             if(cap)
@@ -214,6 +224,21 @@ namespace VFXReconfigured.Rendering
                     if(bright>0.01f&&near) Lightning.Glow(Frame(c.At,c.Up).inverse.MultiplyPoint3x4(c.BoltAt),5*bright,3*c.BoltR,new Color(0.7f,1f,0.75f));
                 }
                 block.SetVector(AtmosId,new Vector4((float)s.Squash,(float)s.ShockStretch,(float)c.Plan.Altitude,(float)Math.Min(c.Plan.ScaleHeight,1e7)));
+                // (1.3.4) the air's haze, and the lingering deck it may be seen through
+                if(!c.Plan.Space)
+                {
+                    Color clearSky; Vector3 sd; float dd; Color sc;
+                    SunAndSky(c.Body,c.At+c.Up*(float)s.CapHeight,c.Up,true,out sd,out dd,out sc,out clearSky);
+                    block.SetVector(HazeId,Canopies.Haze(c.Body)); block.SetColor(HazeColId,Canopies.HazeColour(clearSky,sc,dd));
+                }
+                else block.SetVector(HazeId,Vector4.zero);
+                Matrix4x4 deckFrame; Vector4 deck0, deck1;
+                if(Canopies.Nearest(c.Body,c.At,out deckFrame,out deck0,out deck1))
+                {
+                    block.SetMatrix(DeckFrameId,deckFrame*frame.inverse);
+                    block.SetVector(Deck0Id,deck0); block.SetVector(Deck1Id,deck1);
+                }
+                else block.SetVector(Deck1Id,Vector4.zero);
                 buffer.DrawMesh(quad,Matrix4x4.identity,Material,0,0,block);
             }
         }

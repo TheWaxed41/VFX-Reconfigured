@@ -22,6 +22,12 @@ namespace VFXReconfigured.Ksp
                     var c=new CanopyPlan { Body=n.GetValue("body"), Lat=D(n,"lat"), Lon=D(n,"lon"), StartUT=D(n,"start"), Delay=D(n,"delay"),
                         Mid=D(n,"mid"), Thickness=D(n,"thickness"), StartRadius=D(n,"startRadius"), MaxRadius=D(n,"maxRadius"),
                         SpreadSeconds=D(n,"spread",1200), Life=D(n,"life"), Seed=(float)D(n,"seed") };
+                    // (1.3.4) the Mushroom Bomb's cloud lingering with it
+                    ConfigNode m=n.GetNode("CLOUD");
+                    if(m!=null)
+                        c.Cloud=new BlastCloudPlan { Look=CloudLook.Mushroom, Kilotons=D(m,"kt"), Air=D(m,"air"), Height=D(m,"height",1e9),
+                            Seed=(float)D(m,"seed"), Altitude=D(m,"alt"), ScaleHeight=D(m,"scaleHeight",1e9), Tropopause=D(m,"tropopause",1e9),
+                            AirTop=D(m,"airTop",1e9), Ceiling=D(m,"ceiling",1e9), LingerSeconds=D(m,"linger") };
                     if(!string.IsNullOrEmpty(c.Body)&&c.Life>0&&c.MaxRadius>0) CanopyStore.Add(c);
                 }
                 CanopyStore.Prune(Planetarium.GetUniversalTime());
@@ -40,6 +46,14 @@ namespace VFXReconfigured.Ksp
                     n.AddValue("body",c.Body); Add(n,"lat",c.Lat); Add(n,"lon",c.Lon); Add(n,"start",c.StartUT); Add(n,"delay",c.Delay);
                     Add(n,"mid",c.Mid); Add(n,"thickness",c.Thickness); Add(n,"startRadius",c.StartRadius); Add(n,"maxRadius",c.MaxRadius);
                     Add(n,"spread",c.SpreadSeconds); Add(n,"life",c.Life); Add(n,"seed",c.Seed);
+                    BlastCloudPlan b=c.Cloud;
+                    if(b!=null&&Planetarium.GetUniversalTime()-c.StartUT<b.Life)
+                    {
+                        ConfigNode m=n.AddNode("CLOUD");
+                        Add(m,"kt",b.Kilotons); Add(m,"air",b.Air); Add(m,"height",b.Height); Add(m,"seed",b.Seed); Add(m,"alt",b.Altitude);
+                        Add(m,"scaleHeight",b.ScaleHeight); Add(m,"tropopause",b.Tropopause); Add(m,"airTop",b.AirTop); Add(m,"ceiling",b.Ceiling);
+                        Add(m,"linger",b.LingerSeconds);
+                    }
                 }
             }
             catch(Exception e) { Debug.LogWarning("[VFXR] Couldn't save the lingering clouds: "+e.Message); }

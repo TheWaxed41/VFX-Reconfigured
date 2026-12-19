@@ -28,6 +28,7 @@ namespace VFXReconfigured.Core
         public double Tropopause=1e9;      // above sea level (m): where the air stops cooling with height and a rising cloud stalls
         public double AirTop=1e9;          // the top of the atmosphere above sea level (m)
         public double Ceiling=1e9;         // (1.3.1) above sea level (m): the cap's middle stops here (the Mushroom Bomb's, at the weather's cloud deck)
+        public double LingerSeconds;       // (1.3.4) the cloud stays this long (s), its fire out and its smoke hanging on (the Mushroom Bomb's: a day)
         bool Round { get { return Look==CloudLook.Mushroom; } }   // (1.3.1: the Mushroom Bomb's cap rounder, on a thicker stem)
 
         public bool Space { get { return Air<0.03; } }
@@ -69,12 +70,15 @@ namespace VFXReconfigured.Core
         public double RiseSeconds { get { return Numbers.Clamp(5*Math.Pow(Kt,0.1),4,24); } }
         public double CapFinal { get { return Math.Max(1.4*Fireball,0.3*Top)*(1+(Round?0.25:0.6)*Pancake); } }
         // (1.3: the Mushroom Bomb's cloud lingers twice as long, its fire still burning in it)
-        public double Life { get { return Space?4.5:Look==CloudLook.Mushroom?Numbers.Clamp(16*RiseSeconds,60,400):Numbers.Clamp(8*RiseSeconds,30,240); } }
+        // (1.3.4: that is its active life, fire and shock and dust; with LingerSeconds its smoke hangs on to Life)
+        public double ActiveLife { get { return Space?4.5:Look==CloudLook.Mushroom?Numbers.Clamp(16*RiseSeconds,60,400):Numbers.Clamp(8*RiseSeconds,30,240); } }
+        public double Life { get { return Space?ActiveLife:Math.Max(ActiveLife,LingerSeconds); } }
+        bool Lingers { get { return LingerSeconds>ActiveLife&&!Space; } }
         // (1.3) The Mushroom Bomb's fire lingers in its stem and the cap's core, pulsing, until the cloud starts to go.
         public double LingerFire(double age)
         {
             if(Look!=CloudLook.Mushroom||Space) return 0;
-            return Smooth(0.5*CoolSeconds,2*CoolSeconds,age)*(1-Smooth(0.55*Life,0.9*Life,age));
+            return Smooth(0.5*CoolSeconds,2*CoolSeconds,age)*(1-Smooth(0.55*ActiveLife,0.9*ActiveLife,age));
         }
         // The shock's time scale: the condensation dome round the fireball and the dust it throws off the ground.
         public double ShockSeconds { get { return Numbers.Clamp(0.6*Math.Pow(Kt,0.15),0.4,5); } }
@@ -119,12 +123,15 @@ namespace VFXReconfigured.Core
             double ground=Height<1e8?Height:1e9;
             s.Ground=ground;
             s.StemStrength=StemShare*Smooth(0.35,1.8,x);
+            if(Lingers) s.StemStrength*=1-0.45*Smooth(ActiveLife,0.5*Life,age);   // (1.3.4: the stem thinning over the hours)
             s.StemRadius=(Round?0.48:0.3)*s.CapRadius/((1+(Round?0.25:0.6)*pan)*(1+spread*pan*Smooth(2.5,7,x)));   // (the stem doesn't spread with the anvil)
             s.StemTop=s.CapHeight;   // (fading out over the half radius below: into the cap's underside)
             s.Heat=Math.Exp(-age/CoolSeconds);
             s.Glow=Look==CloudLook.Mushroom?Math.Max(s.Heat,0.6*Math.Exp(-age/(4*CoolSeconds))):Math.Max(s.Heat,0.3*Math.Exp(-age/(5*CoolSeconds)));
             s.Halo=Look==CloudLook.Antimatter?Math.Exp(-age/0.6)*Numbers.Clamp(Air,0,1):0;
-            s.Smoke=(1-Smooth(0.7*Life,Life,age))*Thickness;
+            s.Smoke=Lingers
+                ?(1-0.25*Smooth(ActiveLife,ActiveLife+3600,age))*(1-Smooth(0.8*Life,Life,age))*Thickness   // (1.3.4: hanging on, thinning a little, gone over the last fifth)
+                :(1-Smooth(0.7*Life,Life,age))*Thickness;
             s.Linger=LingerFire(age);
             // The shock: a thin white condensation dome racing out from the fireball and gone in a few seconds; near the
             // ground, a ring of dust thrown up and rolling outward (the base surge), settling over the cloud's life.
@@ -136,7 +143,7 @@ namespace VFXReconfigured.Core
             double nearGround=Numbers.Clamp(1.5-Height/(2*rf),0,1);
             s.SurgeRadius=rf*(0.9+3.4*(1-Math.Exp(-age/(3*ts))));
             s.SurgeHeight=0.05*rf+0.07*s.SurgeRadius;
-            s.SurgeStrength=nearGround*Smooth(0,0.6*ts,age)*(1-Smooth(0.45*Life,Life,age));
+            s.SurgeStrength=nearGround*Smooth(0,0.6*ts,age)*(1-Smooth(0.45*ActiveLife,ActiveLife,age));
             double bottom=s.StemStrength>0.01?-Math.Min(ground,s.CapHeight+s.CapRadius):s.CapHeight-1.2*s.CapRadius;
             double top=s.CapHeight+1.1*s.CapRadius;
             double side=1.4*s.CapRadius;

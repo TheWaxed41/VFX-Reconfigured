@@ -31,7 +31,8 @@ namespace VFXReconfigured.Rendering
             BoundId=Shader.PropertyToID("_CnBound"), ClipId=Shader.PropertyToID("_CnClip"), SunId=Shader.PropertyToID("_CnSun"),
             SunColId=Shader.PropertyToID("_CnSunCol"), SkyId=Shader.PropertyToID("_CnSky"), TintId=Shader.PropertyToID("_CnTint"),
             AlbedoId=Shader.PropertyToID("_CnAlbedo"), BoltsId=Shader.PropertyToID("_CnBolts"), BoltColsId=Shader.PropertyToID("_CnBoltCols"),
-            NoiseId=Shader.PropertyToID("_BcNoise"), FogId=Shader.PropertyToID("_CnFog");
+            NoiseId=Shader.PropertyToID("_BcNoise"), FogId=Shader.PropertyToID("_CnFog"),
+            HazeId=Shader.PropertyToID("_CnHaze"), HazeColId=Shader.PropertyToID("_CnHazeCol");
         // (under it, then the fog, then the deck: the shader's passes 0, 2, 1; from under a deck the fog is in front of it: 0, 1, 2)
         static readonly int[] Above={0,2,1}, Below={0,1,2};
         // (1.3.3) the fog from the deck down: per metre at the ground, thinning by e every 300 m up to 30% of that, on up to the deck
@@ -58,6 +59,12 @@ namespace VFXReconfigured.Rendering
                 l.At=(Vector3)body.GetWorldSurfacePosition(p.Lat,p.Lon,0);
                 l.Up=(Vector3)body.GetSurfaceNVector(p.Lat,p.Lon);
                 shown.Add(l);
+                // (1.3.4) the Mushroom Bomb's own cloud lingering with it, brought back with the save
+                if(p.Cloud!=null&&!p.CloudShown)
+                {
+                    p.CloudShown=true;
+                    if(ut-p.StartUT<p.Cloud.Life) BlastClouds.AddAt(p.Cloud,body,p.Lat,p.Lon,p.Cloud.Altitude,p.StartUT);
+                }
                 Storm(l);
             }
             // (forget the ones no longer in the game)
@@ -159,7 +166,7 @@ namespace VFXReconfigured.Rendering
                     CanopyPlan p=l.Plan; CanopyState s=l.State; CelestialBody body=l.Body;
                     double Rb=body.Radius, R=s.Radius, half=0.5*p.Thickness;
                     double sag=R*R/(2*Rb);
-                    float boundY=(float)(p.Mid-0.5*sag), boundR=(float)(Math.Sqrt(R*R+Math.Pow(0.5*sag+1.5*half,2))*1.05+4000);   // (and its billows)
+                    float boundY=(float)(p.Mid-0.5*sag), boundR=(float)(Math.Sqrt(R*R+Math.Pow(0.5*sag+2.3*half,2))*1.25+4000);   // (and its billows, lobes and towers)
                     float dist=Vector3.Distance(eye,l.At+l.Up*boundY);
                     // (from far off, only the deck: the darkening under it is the near view's)
                     if(dist-boundR>clip.y||dist+boundR<clip.x) continue;
@@ -195,10 +202,48 @@ namespace VFXReconfigured.Rendering
                     block.SetVectorArray(BoltsId,boltPos); block.SetVectorArray(BoltColsId,boltCol);
                     block.SetTexture(NoiseId,noise);
                     block.SetVector(FogId,new Vector4(FogHeight,FogDensity,FogAloft,0));
+                    block.SetVector(HazeId,Haze(body)); block.SetColor(HazeColId,HazeColour(sky,sunCol,day));
                     buffer.DrawMesh(quad,Matrix4x4.identity,Material,0,pass,block);
                 }
         }
 
+        // (1.3.4) The air's haze, as the shaders take it: per metre at sea level, scale height. About e^-1 over 60 km of
+        // Kerbin's sea-level air, scaled with the body's air density.
+        internal static Vector4 Haze(CelestialBody body)
+        {
+            if(body==null||!body.atmosphere) return Vector4.zero;
+            double rho=1.225;
+            try { if(body.atmDensityASL>0) rho=body.atmDensityASL; } catch(Exception) { }
+            double H=Ksp.AirProfile.ScaleHeight(body,0);
+            return new Vector4((float)(rho/1.225/60000),(float)Math.Min(Math.Max(H,500),1e6),0,0);
+        }
+        internal static Color HazeColour(Color sky,Color sunCol,float day)
+        {
+            Color c=sky*1.25f+sunCol*(0.12f*day);
+            c.a=1; return c;
+        }
+        // (1.3.4) The deck nearest a point (world) on this body, for the Mushroom Bomb's cloud to be seen through: its frame,
+        // shape (body radius, middle, half thickness, radius), look (opacity, depth, seed, -) and the fog's mean density per
+        // metre under it. False if none.
+        internal static bool Nearest(CelestialBody body,Vector3 world,out Matrix4x4 frame,out Vector4 shape,out Vector4 look)
+        {
+            frame=Matrix4x4.identity; shape=Vector4.zero; look=Vector4.zero;
+            Live best=null; float bestD=float.MaxValue;
+            foreach(Live l in shown)
+            {
+                if(l.Body!=body) continue;
+                float dd=(l.At-world).sqrMagnitude;
+                if(dd<bestD) { bestD=dd; best=l; }
+            }
+            if(best==null) return false;
+            CanopyPlan p=best.Plan;
+            double half=0.5*p.Thickness, bse=Math.Max(p.Mid-0.8*half,200);
+            double meanFog=FogDensity*(FogAloft+(1-FogAloft)*FogHeight/bse*(1-Math.Exp(-bse/FogHeight)));
+            frame=BlastClouds.Frame(best.At,best.Up);
+            shape=new Vector4((float)best.Body.Radius,(float)p.Mid,(float)half,(float)best.State.Radius);
+            look=new Vector4((float)best.State.Opacity,(float)CanopyPlan.Depth,p.Seed,(float)meanFog);
+            return true;
+        }
         internal static void Add(CanopyPlan p)
         {
             CanopyStore.Add(p);

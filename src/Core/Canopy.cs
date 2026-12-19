@@ -19,6 +19,9 @@ namespace VFXReconfigured.Core
         public double SpreadSeconds=400;    // it covers 63% of the way out in this, 95% in three times this (1.3.3: 1200 before)
         public double Life;             // (s) from the detonation
         public float Seed;
+        // (1.3.4) the Mushroom Bomb's own cloud, lingering with it (saved with it, so it comes back with it); null if none.
+        public BlastCloudPlan Cloud;
+        public bool CloudShown;         // (this session: already drawn)
         // How much light it stops straight through it when fully formed (optical depth): e^-6, a third of a percent.
         public const double Depth=6;
 
@@ -30,7 +33,7 @@ namespace VFXReconfigured.Core
             {
                 Delay=cloud.RiseSeconds,                       // (1.3.3: forming inside the cap as it stalls at its height)
                 Mid=deckMid>0?deckMid:cloud.Altitude+0.92*cloud.Top,
-                Thickness=deckThickness>0?Numbers.Clamp(deckThickness,1500,6000):Numbers.Clamp(0.7*Math.Min(cloud.ScaleHeight,1e5),1500,8000),
+                Thickness=deckThickness>0?Numbers.Clamp(deckThickness,1500,14000):Numbers.Clamp(0.7*Math.Min(cloud.ScaleHeight,1e5),1500,8000),
                 StartRadius=0.55*cloud.CapFinal,
                 MaxRadius=Math.Max(cloud.CapFinal*2,Math.Min(100000,0.35*bodyRadius)),
                 Life=3*day,

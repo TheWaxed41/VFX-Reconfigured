@@ -215,11 +215,15 @@ namespace VFXReconfigured.Ksp
                 double deckMid=0, deckThick=0; string deckFrom=null;
                 if(look=="mushroom"&&body.atmosphere) { EveClouds.Deck(body,out deckMid,out deckThick,out deckFrom); cloud.Ceiling=deckMid; }
                 Suppress(d.Position,Mathf.Max(nuclear?800:60,3*(float)cloud.Fireball),nuclear,"drawn as its own "+look+" explosion");
+                // (1.3) the Mushroom Bomb leaves a dark deck that spreads out and stays for days; (1.3.4) its own cloud hangs on for a day
+                bool lingers=look=="mushroom"&&!cloud.Space&&body.atmosphere&&settings.LingeringClouds&&Canopies.Available;
+                double dayLength=KSPUtil.dateTimeFormatter!=null?KSPUtil.dateTimeFormatter.Day:21600;
+                if(lingers) cloud.LingerSeconds=dayLength;
                 BlastClouds.Add(cloud,d.Position,body);
-                // (1.3) the Mushroom Bomb leaves a dark deck high up that spreads out and stays for days
-                if(look=="mushroom"&&!cloud.Space&&body.atmosphere&&settings.LingeringClouds&&Canopies.Available)
+                if(lingers)
                 {
-                    var deck=CanopyPlan.ForCloud(cloud,body.Radius,KSPUtil.dateTimeFormatter!=null?KSPUtil.dateTimeFormatter.Day:21600,deckMid,deckThick);
+                    var deck=CanopyPlan.ForCloud(cloud,body.Radius,dayLength,deckMid,deckThick);
+                    deck.Cloud=cloud; deck.CloudShown=true;
                     Debug.Log("[VFXR] Lingering cloud's height from the "+deckFrom);
                     deck.Body=body.bodyName; deck.Lat=body.GetLatitude(d.Position); deck.Lon=body.GetLongitude(d.Position);
                     deck.StartUT=Planetarium.GetUniversalTime();

@@ -22,6 +22,8 @@ Shader "VFXReconfigured/BlastCanopy"
         _CnSunCol ("Sun colour", Color) = (1,0.96,0.9,1)
         _CnSky ("Sky light", Color) = (0.45,0.55,0.7,1)
         _CnTint ("Its shadow: what the sunlight it stops leaves", Color) = (0.42,0.48,0.4,1)
+        _CnHaze ("Haze: per metre at sea level, scale height (m), -, -", Vector) = (0,8000,0,0)
+        _CnHazeCol ("Haze colour", Color) = (0.6,0.68,0.8,1)
         _CnFog ("Fog: thinning height (m), density per metre at the ground, the share left up to the deck, -", Vector) = (300,0.0005,0.3,0)
         _CnAlbedo ("Its colour", Color) = (0.25,0.29,0.23,1)
         _BcNoise ("Noise volume", 3D) = "" {}
@@ -30,7 +32,7 @@ Shader "VFXReconfigured/BlastCanopy"
     #include "UnityCG.cginc"
     UNITY_DECLARE_DEPTH_TEXTURE(_CameraDepthTexture);
     float4x4 _CnFrame;
-    float4 _CnShape, _CnLook, _CnBound, _CnClip, _CnSun, _CnSunCol, _CnSky, _CnTint, _CnAlbedo, _CnFog;
+    float4 _CnShape, _CnLook, _CnBound, _CnClip, _CnSun, _CnSunCol, _CnSky, _CnTint, _CnAlbedo, _CnFog, _CnHaze, _CnHazeCol;
     float4 _CnBolts[4], _CnBoltCols[4];   // lightning: where (deck frame), radius; colour x brightness
     sampler3D _BcNoise;
     struct v2f { float4 pos:SV_POSITION; float3 view:TEXCOORD0; float4 screen:TEXCOORD1; };
@@ -48,12 +50,23 @@ Shader "VFXReconfigured/BlastCanopy"
     // Along the ground from the deck's middle (m).
     float Along(float3 p) { float3 u=normalize(p-Centre()); return acos(clamp(u.y,-1,1))*_CnShape.x; }
     float Seed() { return _CnLook.z; }
-    // How far p is inside the deck's frayed edge (m, along the ground).
+    // How far p is inside the deck's frayed edge (m, along the ground). (1.3.4: wavy, not a circle: big lobes that grow
+    // with it, smaller ones on them.) Rendering/BlastCloud.shader has a copy (DeckEdge): keep the two the same.
     float Edge(float3 p)
     {
         float R=_CnShape.w;
+        float big=tex3Dlod(_BcNoise,float4(p.x/(0.9*R)+Seed(),p.z/(0.9*R)+0.5*Seed(),0.21+0.1*Seed(),0)).r;
         float n=tex3Dlod(_BcNoise,float4(p.x/30000+Seed(),p.z/30000,0.37+0.1*Seed(),0)).r;
-        return R-(Along(p)+(n-0.5)*0.35*R);
+        return R-(Along(p)+(big-0.5)*0.8*R+(n-0.5)*0.3*R);
+    }
+    // (1.3.4) How much of the light from p reaches o through the air's haze (0..1): the air's density along the line
+    // (thinning by e every scale height up), in closed form for a straight line.
+    float Haze(float3 o,float3 p)
+    {
+        if(_CnHaze.x<=0) return 1;
+        float H=_CnHaze.y, h0=max(Alt(o),0), h1=max(Alt(p),0), dh=h1-h0;
+        float m=abs(dh)>1?H*(exp(-h0/H)-exp(-h1/H))/dh:exp(-h0/H);
+        return exp(-_CnHaze.x*length(p-o)*m);
     }
     // How much of the deck lies over p (0..1).
     float Cover(float3 p) { return smoothstep(0,0.25*_CnShape.w,Edge(p)); }
@@ -197,6 +210,9 @@ Shader "VFXReconfigured/BlastCanopy"
                 float shape=sqrt(saturate((Edge(p)+(bil-0.5)*0.8*bw)/bw));
                 top=mid+thick*shape*(0.8+0.7*(n.r-0.5));
                 bot=mid-thick*shape*(0.8+1.0*(n.g-0.5));              // (its underside sagging in lumps)
+                // (1.3.4: and its top in broad swells and towers, so it isn't smooth from afar)
+                float4 B=tex3Dlod(_BcNoise,float4(p.x/40000+0.3*Seed(),p.z/40000+0.7*Seed(),0.61,0));
+                top+=thick*shape*((B.r-0.5)*1.2+0.7*smoothstep(0.62,0.95,B.g));
                 if(shape<=0) return 0;
                 float v=saturate(min(top-alt,alt-bot)/(0.3*thick*max(shape,0.3)));
                 if(v<=0) return 0;
@@ -222,7 +238,7 @@ Shader "VFXReconfigured/BlastCanopy"
                 // The deck's span: in its bounding sphere, inside the shell it lies in (the first stretch of it).
                 float b0,b1,a0,a1,i0,i1;
                 if(!Sphere(o,d,float3(0,_CnBound.x,0),_CnBound.y,b0,b1)) return 0;
-                if(!Sphere(o,d,Centre(),Rb+mid+1.5*thick,a0,a1)) return 0;
+                if(!Sphere(o,d,Centre(),Rb+mid+2.3*thick,a0,a1)) return 0;
                 float s0=max(max(b0,a0),0), s1=min(b1,a1);
                 if(Sphere(o,d,Centre(),Rb+mid-1.5*thick,i0,i1))
                 {
@@ -237,11 +253,12 @@ Shader "VFXReconfigured/BlastCanopy"
                 float sigma=_CnLook.y/(2*thick);
                 float3 L=_CnSun.xyz;
                 float phase=0.75+0.25*dot(d,L);
-                float3 col=0; float T=1;
+                float3 col=0; float T=1, wsum=0, asum=0;
                 [loop] for(int k=0;k<N;k++)
                 {
                     if(T<0.01) break;
-                    float3 p=o+d*(s0+(k+jit)*ds);
+                    float s=s0+(k+jit)*ds;
+                    float3 p=o+d*s;
                     float alt=Alt(p);
                     float top,bot;
                     float dens=Density(p,alt,top,bot);
@@ -256,7 +273,14 @@ Shader "VFXReconfigured/BlastCanopy"
                     float amb=0.9+0.3*saturate((alt-bot)/max(top-bot,1));    // (1.3.2: a dark grey underneath, not black)
                     float3 c=_CnAlbedo.rgb*(_CnSunCol.rgb*(sun*phase*1.3)+_CnSky.rgb*(amb*0.8))+BoltLight(p,1)*3;
                     col+=c*(T*ab);
+                    wsum+=T*ab*s; asum+=T*ab;
                     T*=1-ab;
+                }
+                // (1.3.4) fading into the air's haze with distance (at its middle depth along the ray)
+                if(asum>0.001)
+                {
+                    float th=Haze(o,o+d*(wsum/asum));
+                    col=col*th+_CnHazeCol.rgb*((1-T)*(1-th));
                 }
                 return float4(max(col,0),1-T);
             }

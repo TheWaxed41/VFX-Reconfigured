@@ -14,6 +14,9 @@ Shader "VFXReconfigured/BlastCloud"
     //    where the scene hides the burst;
     //  - (1.2.2) its noise from a tileable 3D volume (_BcNoise, Core/CloudNoise.cs): large lumps and billows, then fine
     //    billows eating into the edges.
+    //  - (1.3.4) seen through the air's haze (fading with distance), and through the Mushroom Bomb's lingering deck and
+    //    the fog under it where they lie between it and the eye (each sample dimmed by what's in front of it: the deck
+    //    as a slab of its mean density, the fog as one of its mean; the deck itself is drawn before this, behind).
     // tools/CloudPreview/CloudField.cs is a C# copy of this field (for tuning on the CPU): keep the two the same.
     Properties
     {
@@ -38,6 +41,10 @@ Shader "VFXReconfigured/BlastCloud"
         _BcBoltCol ("Lightning's colour x brightness", Color) = (0,0,0,0)
         _BcOrigin ("The burst (world), near camera", Vector) = (0,0,0,0)
         _BcAtmos ("Cap squash, shock stretch, burst altitude, scale height", Vector) = (1,0,0,1000000)
+        _BcHaze ("Haze: per metre at sea level, scale height (m), -, -", Vector) = (0,8000,0,0)
+        _BcHazeCol ("Haze colour", Color) = (0.6,0.68,0.8,1)
+        _BcDeck0 ("Deck in front: body radius, middle, half thickness, radius", Vector) = (600000,0,1,0)
+        _BcDeck1 ("Deck in front: opacity, depth, seed, fog per metre", Vector) = (0,6,0,0)
         _BcNoise ("Noise volume", 3D) = "" {}
     }
     SubShader
@@ -56,9 +63,10 @@ Shader "VFXReconfigured/BlastCloud"
             UNITY_DECLARE_DEPTH_TEXTURE(_CameraDepthTexture);
             float4x4 _BcFrame;
             float4 _BcShape0, _BcShape1, _BcHeat, _BcShell, _BcTime, _BcBound, _BcClip;
-            float4 _BcHot, _BcWarm, _BcCool, _BcAlbedo, _BcHaloCol, _BcSun, _BcSunCol, _BcSky, _BcShock, _BcFlash, _BcOrigin, _BcAtmos, _BcBolt, _BcBoltCol;
+            float4 _BcHot, _BcWarm, _BcCool, _BcAlbedo, _BcHaloCol, _BcSun, _BcSunCol, _BcSky, _BcShock, _BcFlash, _BcOrigin, _BcAtmos, _BcBolt, _BcBoltCol, _BcHaze, _BcHazeCol, _BcDeck0, _BcDeck1;
+            float4x4 _BcDeckFrame;   // (1.3.4) this cloud's frame to the deck's
             sampler3D _BcNoise;
-            static const float3 DustCol=float3(0.62,0.56,0.48);
+            static const float3 DustCol=float3(0.26,0.23,0.2);   // (1.3.4: dark, was 0.62,0.56,0.48)
             struct v2f { float4 pos:SV_POSITION; float3 view:TEXCOORD0; float4 screen:TEXCOORD1; };
             v2f vert(float4 vertex:POSITION)
             {
@@ -160,6 +168,25 @@ Shader "VFXReconfigured/BlastCloud"
                 float hr=max(_BcTime.z,1), h=r/hr;
                 return _BcHaloCol.rgb*(_BcHeat.z*0.6*exp(-h*h*2.5)/hr);
             }
+            // (1.3.4) The deck's edge and cover at q (deck frame): BlastCanopy.shader's Edge and Cover.
+            float DeckCover(float3 q)
+            {
+                float Rb=_BcDeck0.x, R=max(_BcDeck0.w,1), seed=_BcDeck1.z;
+                float3 u=normalize(q+float3(0,Rb,0));
+                float along=acos(clamp(u.y,-1,1))*Rb;
+                float big=tex3Dlod(_BcNoise,float4(q.x/(0.9*R)+seed,q.z/(0.9*R)+0.5*seed,0.21+0.1*seed,0)).r;
+                float n=tex3Dlod(_BcNoise,float4(q.x/30000+seed,q.z/30000,0.37+0.1*seed,0)).r;
+                return smoothstep(0,0.25*R,R-(along+(big-0.5)*0.8*R+(n-0.5)*0.3*R));
+            }
+            // How far along a ray (from o along d) to where it meets a sphere round the body's middle: in, out.
+            float2 Shell(float3 o,float3 d,float radius)
+            {
+                float3 oc=o+float3(0,_BcDeck0.x,0);
+                float b=dot(oc,d), c=dot(oc,oc)-radius*radius, disc=b*b-c;
+                if(disc<=0) return float2(0,0);
+                float sq=sqrt(disc); return float2(-b-sq,-b+sq);
+            }
+            float Overlap(float2 span,float s) { return max(0,min(s,span.y)-max(0,span.x)); }
             float3 FireColour(float t)
             {
                 return t>0.5?lerp(_BcWarm.rgb,_BcHot.rgb,(t-0.5)*2):lerp(_BcCool.rgb,_BcWarm.rgb,t*2);
@@ -211,6 +238,13 @@ Shader "VFXReconfigured/BlastCloud"
                 if(s1<=s0) return float4(flash,0);
                 const int N=64;
                 float ds=(s1-s0)/N;
+                // (1.3.4) the deck and its fog: where the ray is in each (deck frame)
+                bool deck=_BcDeck1.x>0.001;
+                float3 od=mul(_BcDeckFrame,float4(o,1)).xyz, dd=normalize(mul((float3x3)_BcDeckFrame,d));
+                float dHalf=_BcDeck0.z, base=max(_BcDeck0.y-0.8*dHalf,200);
+                float2 topSpan=deck?Shell(od,dd,_BcDeck0.x+_BcDeck0.y+0.8*dHalf):float2(0,0), baseSpan=deck?Shell(od,dd,_BcDeck0.x+base):float2(0,0);
+                float deckSigma=0.5*_BcDeck1.y/(1.6*dHalf);
+                float wsum=0, asum=0;
                 float jit=frac(sin(dot(i.pos.xy,float2(12.9898,78.233)))*43758.5453);
                 float R=max(_BcShape0.y,0.5), sigma=7/R, a=0.25*R;
                 float3 L=_BcSun.xyz;
@@ -219,8 +253,16 @@ Shader "VFXReconfigured/BlastCloud"
                 [loop] for(int k=0;k<N;k++)
                 {
                     if(T<0.01) break;
-                    float3 p=o+d*(s0+(k+jit)*ds);
-                    col+=FreeLight(p)*(T*ds);
+                    float s=s0+(k+jit)*ds;
+                    float3 p=o+d*s;
+                    // (what of it gets through the deck and fog in front)
+                    float seen=1;
+                    if(deck)
+                    {
+                        float inBase=Overlap(baseSpan,s), inDeck=max(Overlap(topSpan,s)-inBase,0);
+                        seen=exp(-DeckCover(od+dd*s)*_BcDeck1.x*(deckSigma*inDeck+_BcDeck1.w*inBase));
+                    }
+                    col+=FreeLight(p)*(T*ds*seen);
                     float heat, dust, flame;
                     float dens=Density(p,true,heat,dust,flame);
                     if(dens<=0.002) continue;
@@ -236,10 +278,19 @@ Shader "VFXReconfigured/BlastCloud"
                     float3 lick=FireColour(0.4+0.5*flame)*(2.4*flame*flame+0.3*flame);
                     float3 tb=p-_BcBolt.xyz;
                     float3 bolt=_BcBoltCol.rgb*(4*exp(-dot(tb,tb)/(_BcBolt.w*_BcBolt.w)));   // (lightning lighting it from inside)
-                    col+=(scatter+fire+lick+bolt)*(T*ab);
+                    col+=(scatter+fire+lick+bolt)*(T*ab*seen);
+                    wsum+=T*ab*seen*s; asum+=T*ab*seen;
                     T*=1-ab;
                 }
-                return float4(max(col,0)+flash,1-T);
+                // (1.3.4) through the air's haze, at its middle depth along the ray
+                if(asum>0.001&&_BcHaze.x>0)
+                {
+                    float H=_BcHaze.y, h0=max(_BcAtmos.z+o.y,0), h1=max(_BcAtmos.z+o.y+d.y*(wsum/asum),0), dh=h1-h0;
+                    float m=abs(dh)>1?H*(exp(-h0/H)-exp(-h1/H))/dh:exp(-h0/H);
+                    float th=exp(-_BcHaze.x*(wsum/asum)*m);
+                    col=col*th+_BcHazeCol.rgb*(asum*(1-th));
+                }
+                return float4(max(col,0)+flash,asum);
             }
             ENDCG
         }

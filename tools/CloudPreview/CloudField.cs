@@ -21,7 +21,7 @@ sealed class CloudField
     public float ShockR,ShockS,SurgeR,SurgeH,SurgeS,Squash,Stretch,Alt,Hs,Linger;
     public F3 BoltAt,BoltCol; public float BoltR=1;
     public F3 Hot,Warm,Cool,Albedo,HaloCol,Sun=new F3(0.5f,0.8f,0.3f).Norm,SunCol=new F3(1,0.96f,0.9f),Sky=new F3(0.45f,0.55f,0.7f);
-    public static readonly F3 DustCol=new F3(0.62f,0.56f,0.48f);
+    public static readonly F3 DustCol=new F3(0.26f,0.23f,0.2f);
     public bool Space;
     static readonly byte[] Vol=CloudNoise.Volume;
 

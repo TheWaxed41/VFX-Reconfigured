@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.3.4
+- **The Mushroom Bomb's own cloud lingers about a game day** (with "Mushroom Bomb's lingering cloud" on). Its fire and
+  dust die down as before, then its smoke hangs on, the stem slowly thinning, and it fades over the last fifth of the day.
+  It ages with game time, so it moves on through time warp, and it's saved with its lingering cloud, so it comes back
+  after scene changes and reloads. Its lightning comes four times less often once its fire is out.
+- **The lingering cloud:**
+  - **Thicker:** from its underside (the bottom of the weather's cloud layer) up to about 8 km on Kerbin, scaled with the
+    atmosphere elsewhere. The mushroom's cap stops in its middle.
+  - **Varied top:** broad swells and towers, so it isn't smooth seen from afar.
+  - **Wavy outline:** big lobes that grow as it spreads, with smaller ones on them, not a circle.
+- **The clouds affect each other and the air:**
+  - **Haze:** the lingering cloud and the mushroom cloud fade into the air's haze with distance (about e^-1 over 60 km
+    of Kerbin's sea-level air, less higher up).
+  - **Hidden behind the deck and fog:** the mushroom cloud is seen through the lingering cloud and the fog under it,
+    where they lie in front of it, so its cap is mostly hidden inside the deck and its stem dimmed through the fog.
+- **The ground dust is dark:** a dark grey-brown, where it was pale tan.
+
 ## 1.3.3
 - **The Mushroom Bomb's lingering cloud:**
   - **Lower:** its underside is at the bottom of the weather's cloud layer, where 1.3.1 put its middle at the layer's

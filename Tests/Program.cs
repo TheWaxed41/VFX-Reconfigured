@@ -86,6 +86,10 @@ class Program
         low.StartUT=0; var capAt=capped.At(low.Delay); var young=low.At(low.Delay+1); var older=low.At(low.Delay+400);
         Check(young.Visible&&young.Radius<capAt.CapRadius&&low.Delay<=capped.RiseSeconds+0.01,"It forms inside the cap as the cap stalls");
         Check((older.Radius-young.Radius)/(low.MaxRadius-young.Radius)>0.6&&low.At(low.Delay+40).Opacity>0.99,"It spreads out most of the way within about seven minutes, thickening within a minute");
+        var ling=kerbin(2000,0,1); ling.Look=CloudLook.Mushroom; ling.Ceiling=5200; ling.LingerSeconds=21600;
+        var l1=ling.At(ling.ActiveLife+600); var l2=ling.At(15000); var l3=ling.At(21700);
+        Check(ling.Life==21600&&l1.Visible&&l2.Visible&&!l3.Visible&&l1.Linger<0.01&&l2.Smoke>0.5*ling.Thickness&&l2.SurgeStrength<0.01,"The Mushroom Bomb's cloud lingers a day, its fire and dust gone, its smoke hanging on");
+        Check(kerbin(2000,0,1).Life<500,"Without its lingering deck it goes as before");
         var syn=ThunderSynth.Generate(5,true,22050); var synFar=ThunderSynth.Generate(5,false,22050);
         float crack=0,tail=0; for(int i=0;i<2205;i++) crack=Math.Max(crack,Math.Abs(syn[i])); for(int i=syn.Length-2205;i<syn.Length;i++) tail=Math.Max(tail,Math.Abs(syn[i]));
         Check(syn.Length>5*22050&&synFar.Length>6*22050&&crack>0.3f&&tail<0.05f&&Array.TrueForAll(syn,v=>!float.IsNaN(v)&&Math.Abs(v)<=0.91f),"Thunder: a loud crack up close, rumbling away to silence over several seconds");

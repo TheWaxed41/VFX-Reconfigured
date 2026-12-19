@@ -37,12 +37,20 @@ namespace VFXReconfigured.Ksp
             catch(Exception e) { available=false; Debug.LogWarning("[VFXR] Couldn't read EVE's cloud layers: "+e.Message); }
         }
 
+        // A deck from its underside (m) up to 8/70 of the atmosphere's depth (8 km on Kerbin), at least 2.5 km thick: its
+        // middle and thickness (the shader's underside and top lie at about mid -/+ 0.8 x half the thickness).
+        internal static void Span(double bottom,double depth,out double mid,out double thickness)
+        {
+            double top=Math.Max(bottom+2500,depth*8.0/70);
+            double half=(top-bottom)/1.6;
+            mid=bottom+0.8*half; thickness=2*half;
+        }
         // The deck's middle and thickness (m, above sea level) over this body.
         internal static void Deck(CelestialBody body,out double mid,out double thickness,out string source)
         {
             double depth=body!=null&&body.atmosphere?body.atmosphereDepth:70000;
-            // (1.3.3: its underside at the layer's: lower than the layer's middle, where it lay in 1.3.1)
-            thickness=0.04*depth; mid=0.03*depth+0.4*thickness; source="default";
+            // (1.3.3: its underside at the layer's; 1.3.4: from there up to about 8 km on Kerbin, scaled with the atmosphere)
+            Span(0.03*depth,depth,out mid,out thickness); source="default";
             Look();
             if(!available||body==null) return;
             try
@@ -54,7 +62,7 @@ namespace VFXReconfigured.Ksp
                     if(v==null||!ReferenceEquals(bodyField.GetValue(v),body)) continue;
                     double lo=Convert.ToDouble(minAlt.GetValue(v)), hi=Convert.ToDouble(maxAlt.GetValue(v));
                     if(hi<=lo||lo>depth/3) continue;
-                    if(hi-lo>best) { best=hi-lo; thickness=Math.Min(Math.Max(0.5*(hi-lo),1200),3500); mid=lo+0.4*thickness; source="EVE layer "+lo.ToString("0")+"-"+hi.ToString("0")+" m"; }
+                    if(hi-lo>best) { best=hi-lo; Span(lo,depth,out mid,out thickness); source="EVE layer "+lo.ToString("0")+"-"+hi.ToString("0")+" m"; }
                 }
             }
             catch(Exception e) { Debug.LogWarning("[VFXR] Couldn't read EVE's cloud layers: "+e.Message); }
