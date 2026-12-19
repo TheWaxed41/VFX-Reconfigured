@@ -47,6 +47,7 @@ namespace VFXReconfigured.Rendering
                 Glow.renderQueue=3001; Cloud.renderQueue=3000;
             }
             Debug.Log("[VFXR] Assets: "+Status+"; sparks drawn with "+additive.name+" / "+alpha.name);
+            if(BlastCloud==null) Debug.LogWarning("[VFXR] No usable BlastCloud shader in the bundle ("+Status+"): antimatter and mushroom explosions fall back on VEFX's, recoloured. Rebuild the shader bundle (tools/make.py without --no-shaders).");
         }
 
         void LoadBundle()

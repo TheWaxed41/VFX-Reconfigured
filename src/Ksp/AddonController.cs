@@ -211,6 +211,8 @@ namespace VFXReconfigured.Ksp
                 Note(d,"its own "+look+" explosion");
                 return;
             }
+            string why=!settings.OwnExplosions?"own explosions switched off":"own explosion unavailable: "+(pool!=null?pool.Status:"no effects pool");
+            Debug.Log("[VFXR] "+look+" explosion recoloured instead of drawn as its own ("+why+")");
             if(look=="mushroom")
             {
                 if(settings.Recolours) { Recolours.Add(at,up,kt,nuclear?0:ball,air,Recolours.MushroomGreen,Recolours.MushroomSmoke,0.55f,nuclear?180:40); recolours++; }
