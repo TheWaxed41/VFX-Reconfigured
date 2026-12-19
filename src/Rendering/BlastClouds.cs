@@ -123,6 +123,7 @@ namespace VFXReconfigured.Rendering
             Matrix4x4 toWorld=Frame(c.At,c.Up).inverse;
             Vector3 from=toWorld.MultiplyPoint3x4(c.BoltAt);
             float roll=Lightning.Next();
+            Thunder.From(from,c.Body,roll<0.33f&&s.Ground<1e6?1f:0.6f);
             if(roll<0.33f&&s.Ground<1e6)
             {
                 // to the ground near the stem's foot

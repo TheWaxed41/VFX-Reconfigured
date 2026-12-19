@@ -131,6 +131,7 @@ namespace VFXReconfigured.Rendering
             }
             else if(light!=null) light.enabled=false;
             glowBright=0;
+            Thunder.Tick();
         }
         static void Place(LineRenderer l,Vector3d[] pts,CelestialBody body,Camera cam,float bright,float scale)
         {
@@ -160,6 +161,7 @@ namespace VFXReconfigured.Rendering
             bolts.Clear();
             if(light!=null) { UnityEngine.Object.Destroy(light.gameObject); light=null; }
             Material=null; glowBright=0;
+            Thunder.Dispose();
         }
     }
 }

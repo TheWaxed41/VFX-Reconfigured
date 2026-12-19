@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.3.1
+- **Thunder** after the lightning. It reaches you at the speed of sound (half a minute from a flash 10 km off), quieter
+  and more muffled the farther away it is, and can't be heard past 30 km. Close by it's a sharp crack and then the
+  rumble; farther off, only a low rumble. It's made procedurally (three of each kind) and plays at the game's ambience
+  volume.
+- **The lingering cloud's shadow** is now one shadow, not two. Before, the sky-light shadow straight under the deck
+  (green) and the sun's shadow (offset, nearly black) drew separately and stacked. Now it's the sun's shadow, a little
+  deeper where the sky overhead is covered too. It's never black, about a third of full light, and only faintly
+  green.
+- **The deck itself** is lighter: a dark grey-green that's lit on top. Light scattered through it reaches its
+  underside, so the underside is no longer black.
+- **The Mushroom Bomb's cloud sits at the weather's height:**
+  - Its cap stops rising at the weather's cloud deck, and its lingering cloud lies in that deck too.
+  - That deck is the thickest of EVE's volumetric layers (Volumetric Clouds), read by reflection. Without them it's
+    about 4 km up on Kerbin.
+  - Its cap is rounder (less of a flattened ring, barely squashed), and its stem is thicker.
+- **Antimatter is unchanged.**
+
 ## 1.3.0
 - **Far Future Weaponry's Mushroom Bomb:**
   - **Its mushroom cloud** has green fire lingering in its stem and the cap's core, glowing through gaps in darker

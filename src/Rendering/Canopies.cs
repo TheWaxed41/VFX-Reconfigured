@@ -13,8 +13,8 @@ namespace VFXReconfigured.Rendering
     {
         internal static Material Material;
         internal static bool Available { get { return Material!=null; } }
-        internal static readonly Color Tint=new Color(0.35f,1f,0.3f,1f);          // the light that gets through
-        static readonly Color Albedo=new Color(0.11f,0.16f,0.09f,1f);             // the deck's own colour
+        internal static readonly Color Tint=new Color(0.36f,0.43f,0.33f,1f);      // its shadow (1.3.1: lighter, faintly green)
+        static readonly Color Albedo=new Color(0.2f,0.25f,0.18f,1f);             // the deck's own colour
         static readonly Color FlashColour=new Color(0.6f,1f,0.65f,1f);            // lightning lighting it from inside
 
         sealed class Flash { public double Lat, Lon, Alt; public float Born, Seed, Radius; }
@@ -95,7 +95,9 @@ namespace VFXReconfigured.Rendering
             double half=0.5*p.Thickness;
             var f=new Flash { Lat=lat, Lon=lon, Alt=p.Mid-0.6*half+1.2*half*Lightning.Next(), Born=now, Seed=Lightning.Next(), Radius=(float)Math.Max(1500,0.6*p.Thickness) };
             l.Flashes[slot]=f;
-            if(nearCam&&Lightning.Next()<0.35f)
+            bool strike=nearCam&&Lightning.Next()<0.35f;
+            Thunder.From((Vector3)body.GetWorldSurfacePosition(lat,lon,f.Alt),body,strike?1f:0.6f);
+            if(strike)
             {
                 double glat, glon;
                 Offset(body,lat,lon,3000*Lightning.Next(),Lightning.Next()*2*Math.PI,out glat,out glon);
@@ -135,7 +137,7 @@ namespace VFXReconfigured.Rendering
         // A colour as the light under the decks leaves it.
         internal static Color Under(Color c,float through,float overheadSky,bool sky)
         {
-            Color dim=sky?Tint*0.45f+new Color(0.1f,0.1f,0.1f,0):Tint*0.16f;
+            Color dim=sky?Color.Lerp(Color.white,Tint,0.3f):Tint;
             Color m=Color.Lerp(dim,Color.white,sky?overheadSky:through);
             return new Color(c.r*m.r,c.g*m.g,c.b*m.b,c.a);
         }

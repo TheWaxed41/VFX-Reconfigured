@@ -31,7 +31,7 @@ static class Program
         foreach(var c in cases)
         {
             var plan=new BlastCloudPlan{Look=c.look,Kilotons=c.kt,Air=c.air,Height=c.height,Seed=3.7f};
-            if(c.alt>=0) { plan.Altitude=c.alt; plan.ScaleHeight=5600; plan.Tropopause=12000; plan.AirTop=70000; }
+            if(c.alt>=0) { plan.Altitude=c.alt; plan.ScaleHeight=5600; plan.Tropopause=12000; plan.AirTop=70000; if(c.look==CloudLook.Mushroom) plan.Ceiling=3920; }
             string only=Environment.GetEnvironmentVariable("ONLY"); if(only!=null&&!c.name.Contains(only)) continue;
             var last=plan.At(Math.Min(times[times.Length-1],plan.Life*0.9));
             double frameR=plan.Space?4.6*plan.Fireball:Math.Max(last.BoundRadius,plan.Fireball*2.5);
@@ -89,12 +89,13 @@ static class Program
     // 120 km off its edge, and from 150 km above.
     static void Canopy(string dir)
     {
-        var f=new CanopyField{Mid=15000,Half=2000,R=85000,BoltAt=new F3(8000,14500,3000),BoltR=2400,BoltCol=new F3(0.6f,1,0.65f)*2.2f};
+        var f=new CanopyField{Mid=3920,Half=1400,R=85000,BoltAt=new F3(8000,3600,3000),BoltR=2400,BoltCol=new F3(0.6f,1,0.65f)*2.2f};
         var views=new (string name,F3 eye,F3 look,float fov)[]
         {
             ("below",new F3(20000,2,0),new F3(-0.2f,0.35f,0.1f),45),
             ("edge",new F3(205000,2000,0),new F3(-1,0.06f,0),35),
             ("above",new F3(0,150000,-150000),new F3(0,-0.75f,1),40),
+            ("under-edge",new F3(70000,600,0),new F3(-1,0.12f,0.3f),60),
         };
         int W=int.Parse(Environment.GetEnvironmentVariable("SIZE")??"320"),H=W*3/4;
         var sheet=new byte[views.Length*W*H*3];

@@ -77,6 +77,15 @@ class Program
         Check(d3.Opacity<0.05&&deck.Expired(1000+deck.Life)&&!deck.At(1000+deck.Life).Visible,"It thins out over its last day and is gone after three");
         Check(CanopyPlan.Through(1,1,1)<0.01&&CanopyPlan.Through(1,1,0.2)<CanopyPlan.Through(1,1,1)&&CanopyPlan.Through(0,1,1)==1,"Under it, little sunlight gets through, less with the sun low; none is stopped outside it");
         Check(CanopyPlan.ForCloud(bomb,60000,21600).MaxRadius<=0.35*60000+1e-6||CanopyPlan.ForCloud(bomb,60000,21600).MaxRadius==2*bomb.CapFinal,"On a small world it spreads over at most a third of its radius");
+        var capped=kerbin(2000,0,1); capped.Look=CloudLook.Mushroom; capped.Ceiling=3920;
+        var cs=capped.At(60); var ac=kerbin(2000,0,1).At(60);
+        Check(Math.Abs(capped.Top-3920)<1&&capped.Pancake==1&&cs.CapHeight<3920,"The Mushroom Bomb's cap stops at the weather's cloud deck");
+        Check(cs.Squash<ac.Squash&&cs.Roll<ac.Roll&&cs.StemRadius/cs.CapRadius>1.4*ac.StemRadius/ac.CapRadius,"Its cap is rounder than antimatter's, on a thicker stem");
+        var low=CanopyPlan.ForCloud(capped,600000,21600,3920,2800);
+        Check(low.Mid==3920&&low.Thickness==2800,"Its lingering deck lies in the weather's cloud deck");
+        var syn=ThunderSynth.Generate(5,true,22050); var synFar=ThunderSynth.Generate(5,false,22050);
+        float crack=0,tail=0; for(int i=0;i<2205;i++) crack=Math.Max(crack,Math.Abs(syn[i])); for(int i=syn.Length-2205;i<syn.Length;i++) tail=Math.Max(tail,Math.Abs(syn[i]));
+        Check(syn.Length>5*22050&&synFar.Length>6*22050&&crack>0.3f&&tail<0.05f&&Array.TrueForAll(syn,v=>!float.IsNaN(v)&&Math.Abs(v)<=0.91f),"Thunder: a loud crack up close, rumbling away to silence over several seconds");
         CanopyStore.All.Clear(); for(int i=0;i<CanopyStore.Max+2;i++) CanopyStore.Add(new CanopyPlan{Life=10,StartUT=i});
         CanopyStore.Prune(13); Check(CanopyStore.All.Count==CanopyStore.Max-2&&CanopyStore.All.TrueForAll(c=>c.StartUT>3),"Only the newest decks are kept, and expired ones are dropped");
         CanopyStore.All.Clear();

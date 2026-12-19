@@ -18,8 +18,8 @@ Shader "VFXReconfigured/BlastCanopy"
         _CnSun ("Sun direction (deck frame), daylight", Vector) = (0.5,0.8,0.3,1)
         _CnSunCol ("Sun colour", Color) = (1,0.96,0.9,1)
         _CnSky ("Sky light", Color) = (0.45,0.55,0.7,1)
-        _CnTint ("The light it lets through", Color) = (0.35,1,0.3,1)
-        _CnAlbedo ("Its colour", Color) = (0.11,0.16,0.09,1)
+        _CnTint ("Its shadow: what the sunlight it stops leaves", Color) = (0.36,0.43,0.33,1)
+        _CnAlbedo ("Its colour", Color) = (0.2,0.25,0.18,1)
         _BcNoise ("Noise volume", 3D) = "" {}
     }
     CGINCLUDE
@@ -110,7 +110,9 @@ Shader "VFXReconfigured/BlastCanopy"
                 }
                 // The sky's light, from overhead.
                 float overhead=exp(-depth*0.5*Cover(p)*opacity);
-                float3 m=lerp(_CnTint.rgb*0.16,1,through)*lerp(_CnTint.rgb*0.45+0.1,1,overhead);
+                // (1.3.1: one shadow, not two: the sun's, a little deeper where the sky overhead is covered too; never black,
+                // and only faintly green)
+                float3 m=lerp(_CnTint.rgb,1,through)*lerp(lerp(1,_CnTint.rgb,0.3),1,overhead);
                 m+=BoltLight(p,3)*0.6*(1-overhead);
                 return float4(m,1);
             }
@@ -173,7 +175,7 @@ Shader "VFXReconfigured/BlastCanopy"
                 float jit=frac(sin(dot(i.pos.xy,float2(12.9898,78.233)))*43758.5453);
                 float sigma=_CnLook.y/(2*thick);
                 float3 L=_CnSun.xyz;
-                float phase=0.6+0.4*dot(d,L);
+                float phase=0.75+0.25*dot(d,L);
                 float3 col=0; float T=1;
                 [loop] for(int k=0;k<N;k++)
                 {
@@ -187,8 +189,10 @@ Shader "VFXReconfigured/BlastCanopy"
                     float3 up=normalize(p-Centre());
                     float lUp=dot(L,up);
                     // (the sunlight in it: through the deck above, from its top)
-                    float sun=exp(-_CnLook.y*_CnLook.x*saturate((top-alt)/max(top-bot,1))/max(lUp,0.15))*_CnSun.w*saturate(lUp*4+0.3);
-                    float amb=0.12+0.88*saturate((alt-bot)/max(top-bot,1));   // (dark underneath)
+                    // (1.3.1: and the light scattered on through it, many times over: a soft second term)
+                    float tau=_CnLook.y*_CnLook.x*saturate((top-alt)/max(top-bot,1))/max(lUp,0.15);
+                    float sun=(0.65*exp(-tau)+0.35*exp(-0.2*tau))*_CnSun.w*saturate(lUp*4+0.3);
+                    float amb=0.4+0.6*saturate((alt-bot)/max(top-bot,1));    // (darker underneath)
                     float3 c=_CnAlbedo.rgb*(_CnSunCol.rgb*(sun*phase*1.3)+_CnSky.rgb*(amb*0.8))+BoltLight(p,1)*3;
                     col+=c*(T*ab);
                     T*=1-ab;

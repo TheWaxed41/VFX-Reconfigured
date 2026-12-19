@@ -23,13 +23,14 @@ namespace VFXReconfigured.Core
         public const double Depth=6;
 
         // The deck the Mushroom Bomb's cloud leaves, for a cloud of this plan. day: the length of a day (s).
-        public static CanopyPlan ForCloud(BlastCloudPlan cloud,double bodyRadius,double day)
+        // (1.3.1) deckMid, deckThickness: where it lies (the weather's cloud deck, Ksp/EveClouds); 0 for under the cap.
+        public static CanopyPlan ForCloud(BlastCloudPlan cloud,double bodyRadius,double day,double deckMid=0,double deckThickness=0)
         {
             return new CanopyPlan
             {
                 Delay=1.5*cloud.RiseSeconds,
-                Mid=cloud.Altitude+0.92*cloud.Top,
-                Thickness=Numbers.Clamp(0.7*Math.Min(cloud.ScaleHeight,1e5),1500,8000),
+                Mid=deckMid>0?deckMid:cloud.Altitude+0.92*cloud.Top,
+                Thickness=deckThickness>0?Numbers.Clamp(deckThickness,1500,6000):Numbers.Clamp(0.7*Math.Min(cloud.ScaleHeight,1e5),1500,8000),
                 StartRadius=cloud.CapFinal,
                 MaxRadius=Math.Max(cloud.CapFinal*2,Math.Min(100000,0.35*bodyRadius)),
                 Life=3*day,

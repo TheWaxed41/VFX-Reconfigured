@@ -27,6 +27,8 @@ namespace VFXReconfigured.Core
         public double ScaleHeight=1e9;     // how far up the air thins by e, near the burst (m)
         public double Tropopause=1e9;      // above sea level (m): where the air stops cooling with height and a rising cloud stalls
         public double AirTop=1e9;          // the top of the atmosphere above sea level (m)
+        public double Ceiling=1e9;         // (1.3.1) above sea level (m): the cap's middle stops here (the Mushroom Bomb's, at the weather's cloud deck)
+        bool Round { get { return Look==CloudLook.Mushroom; } }   // (1.3.1: the Mushroom Bomb's cap rounder, on a thicker stem)
 
         public bool Space { get { return Air<0.03; } }
         double Kt { get { return Numbers.Clamp(Kilotons,1e-7,1e6); } }
@@ -45,6 +47,7 @@ namespace VFXReconfigured.Core
                 double from=Math.Max(Tropopause,Altitude), free=Altitude+FreeTop;
                 double top=free>from?from+0.4*(free-from):free;
                 top=Math.Min(top,Altitude+Math.Max(0.85*AirTop-Altitude,0));
+                if(Ceiling<1e8) top=Math.Min(top,Math.Max(Ceiling,Altitude));
                 return Math.Max(3*Fireball,top-Altitude);
             }
         }
@@ -55,6 +58,7 @@ namespace VFXReconfigured.Core
             get
             {
                 double from=Math.Max(Tropopause,Altitude), free=Altitude+FreeTop;
+                if(Ceiling<1e8&&free>Ceiling) return 1;
                 return free>from?Numbers.Clamp((free-from)/FreeTop*1.6,0,1):0;
             }
         }
@@ -63,7 +67,7 @@ namespace VFXReconfigured.Core
         // (1.2.2) The rise's time scale: the cloud reaches 60% of its top at 2x, 90% at 4x (a game's half-minute for a big
         // one, not the real ten minutes, so the mushroom forms while it's watched).
         public double RiseSeconds { get { return Numbers.Clamp(5*Math.Pow(Kt,0.1),4,24); } }
-        public double CapFinal { get { return Math.Max(1.4*Fireball,0.3*Top)*(1+0.6*Pancake); } }
+        public double CapFinal { get { return Math.Max(1.4*Fireball,0.3*Top)*(1+(Round?0.25:0.6)*Pancake); } }
         // (1.3: the Mushroom Bomb's cloud lingers twice as long, its fire still burning in it)
         public double Life { get { return Space?4.5:Look==CloudLook.Mushroom?Numbers.Clamp(16*RiseSeconds,60,400):Numbers.Clamp(8*RiseSeconds,30,240); } }
         // (1.3) The Mushroom Bomb's fire lingers in its stem and the cap's core, pulsing, until the cloud starts to go.
@@ -106,15 +110,16 @@ namespace VFXReconfigured.Core
             double risen=1-(1+x)*Math.Exp(-x);                 // (starts still, rises fastest at 1x, slows near the top)
             s.CapHeight=Top*risen;
             s.CapRadius=rf*formed+(CapFinal-rf)*Math.Min(1,1.15*risen);
-            s.Roll=Smooth(0.25,1.5,x);
+            s.Roll=Smooth(0.25,1.5,x)*(Round?0.5:1);
             // (1.2.3) stalled under the tropopause: the cap flattens and keeps spreading out sideways
             double pan=Pancake;
-            s.CapRadius*=1+0.5*pan*Smooth(2.5,7,x);
-            s.Squash=(1+0.2*s.Roll)*(1+1.8*pan*Smooth(1.2,4,x));
+            double spread=Round?0:0.5;   // (the Mushroom Bomb's spreads into its lingering deck instead)
+            s.CapRadius*=1+spread*pan*Smooth(2.5,7,x);
+            s.Squash=(1+0.2*s.Roll)*(1+(Round?0.3:1.8)*pan*Smooth(1.2,4,x));
             double ground=Height<1e8?Height:1e9;
             s.Ground=ground;
             s.StemStrength=StemShare*Smooth(0.35,1.8,x);
-            s.StemRadius=0.3*s.CapRadius/((1+0.6*pan)*(1+0.5*pan*Smooth(2.5,7,x)));   // (the stem doesn't spread with the anvil)
+            s.StemRadius=(Round?0.48:0.3)*s.CapRadius/((1+(Round?0.25:0.6)*pan)*(1+spread*pan*Smooth(2.5,7,x)));   // (the stem doesn't spread with the anvil)
             s.StemTop=s.CapHeight;   // (fading out over the half radius below: into the cap's underside)
             s.Heat=Math.Exp(-age/CoolSeconds);
             s.Glow=Look==CloudLook.Mushroom?Math.Max(s.Heat,0.6*Math.Exp(-age/(4*CoolSeconds))):Math.Max(s.Heat,0.3*Math.Exp(-age/(5*CoolSeconds)));
