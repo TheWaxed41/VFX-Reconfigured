@@ -18,7 +18,7 @@ sealed class CloudField
 {
     // The shader's uniforms (BlastClouds.cs sets them from BlastCloudState).
     public float GlowFloor,CapH,CapR,Roll,StemR,StemTop,StemS,Ground,Heat,Glow,Halo,Smoke,ShellR,ShellT,ShellG,Age,Seed,HaloR;
-    public float ShockR,ShockS,SurgeR,SurgeH,SurgeS;
+    public float ShockR,ShockS,SurgeR,SurgeH,SurgeS,Squash,Stretch,Alt,Hs;
     public F3 Hot,Warm,Cool,Albedo,HaloCol,Sun=new F3(0.5f,0.8f,0.3f).Norm,SunCol=new F3(1,0.96f,0.9f),Sky=new F3(0.45f,0.55f,0.7f);
     public static readonly F3 DustCol=new F3(0.62f,0.56f,0.48f);
     public bool Space;
@@ -30,7 +30,8 @@ sealed class CloudField
             StemS=(float)s.StemStrength,Ground=(float)Math.Min(s.Ground,1e7),Heat=(float)s.Heat,Glow=(float)s.Glow,Halo=(float)s.Halo,Smoke=(float)s.Smoke,
             ShellR=(float)s.ShellRadius,ShellT=(float)s.ShellThickness,ShellG=(float)s.ShellGlow,Age=(float)s.Age,Seed=plan.Seed,Space=plan.Space,
             HaloR=(float)(2.2*plan.Fireball),GlowFloor=(float)plan.GlowFloor,
-            ShockR=(float)s.ShockRadius,ShockS=(float)s.ShockStrength,SurgeR=(float)s.SurgeRadius,SurgeH=(float)s.SurgeHeight,SurgeS=(float)s.SurgeStrength};
+            ShockR=(float)s.ShockRadius,ShockS=(float)s.ShockStrength,SurgeR=(float)s.SurgeRadius,SurgeH=(float)s.SurgeHeight,SurgeS=(float)s.SurgeStrength,
+            Squash=(float)s.Squash,Stretch=(float)s.ShockStretch,Alt=(float)plan.Altitude,Hs=(float)Math.Min(plan.ScaleHeight,1e7)};
         plan.Colours(out Vec3 h,out Vec3 w,out Vec3 c,out Vec3 sm,out Vec3 ha);
         f.Hot=V(h);f.Warm=V(w);f.Cool=V(c);f.Albedo=V(sm);f.HaloCol=V(ha);
         return f;
@@ -49,7 +50,7 @@ sealed class CloudField
         float rxz=MathF.Sqrt(q.x*q.x+q.z*q.z);
         // The cap: a ball that flattens and rolls into a thick ring (its gas up the outside, in over the top).
         float M=0.42f*R*Roll, m=R-M;
-        float dy=q.y*(1+0.2f*Roll)*(q.y<0?1+0.35f*Roll:1), dr=rxz-M;
+        float dy=q.y*Squash*(q.y<0?1+0.35f*Roll:1), dr=rxz-M;
         float dt=MathF.Sqrt(dr*dr+dy*dy)/m;                 // 0 on the cap's core (ring), 1 at its surface
         F3 np=p*(1/(1.6f*R))+new F3(Seed,Seed*0.37f,Seed*0.71f)+new F3(0,-0.04f*Age*Sat(Roll+0.2f)/MathF.Max(1,R/300),0);
         Tex(np,out float nr,out float ng,out _,out _);
@@ -81,11 +82,15 @@ sealed class CloudField
             float det=0.65f*nb+0.35f*na;
             d=Sat(d*(1.35f-0.9f*(1-det))-0.12f*(1-det));
         }
-        // The condensation dome: a thin, frayed white shell racing out.
+        // The condensation dome: a thin, frayed white shell racing out, reaching farther up into the thinner air, and
+        // only where there's moisture to condense (thinning out with height).
         if(ShockS>0.001f&&above>0)
         {
-            float x=(p.Len-ShockR)/(0.06f*ShockR);
-            float dome=Sat((1-x*x)*1.2f+(pw-0.5f)*2.5f)*ShockS*0.45f;
+            float r=p.Len, up=p.y/MathF.Max(r,1e-3f);
+            float rs=ShockR*(1+Stretch*MathF.Max(up,0)-0.15f*Stretch*MathF.Max(-up,0));
+            float x=(r-rs)/(0.06f*rs);
+            float wet=MathF.Exp(-MathF.Max(Alt+p.y,0)/(2*Hs));
+            float dome=Sat((1-x*x)*1.2f+(pw-0.5f)*2.5f)*ShockS*0.45f*wet;
             if(dome>d) { dust=0; heat=0; d=dome; }
         }
         return d;

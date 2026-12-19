@@ -22,17 +22,48 @@ namespace VFXReconfigured.Core
         public double Air;          // 0..1 (1 - exp(-density/0.35))
         public double Height=1e9;   // the burst's height above the ground (m; large: no ground below)
         public float Seed;
+        // (1.2.3) The atmosphere it went off in (left at these, none of it counts: a uniform deep atmosphere).
+        public double Altitude;            // the burst's altitude above sea level (m)
+        public double ScaleHeight=1e9;     // how far up the air thins by e, near the burst (m)
+        public double Tropopause=1e9;      // above sea level (m): where the air stops cooling with height and a rising cloud stalls
+        public double AirTop=1e9;          // the top of the atmosphere above sea level (m)
 
         public bool Space { get { return Air<0.03; } }
         double Kt { get { return Numbers.Clamp(Kilotons,1e-7,1e6); } }
         public double Fireball { get { return Numbers.Clamp(61*Math.Pow(Kt,0.4),4,6000)*(1+0.5*(1-Numbers.Clamp(Air,0,1))); } }
         public double GrowSeconds { get { return Numbers.Clamp(0.12*Math.Pow(Kt,0.2),0.04,0.8); } }
         public double CoolSeconds { get { return Math.Min(0.8+1.2*Math.Pow(Kt,0.2),15); } }
-        public double Top { get { return Math.Max(3*Fireball,Math.Min(3000*Math.Pow(Kt,0.25),40000)*Numbers.Clamp(1.2*Air,0.2,1)); } }
+        // How high the cloud would climb in an atmosphere without a tropopause (above the burst).
+        public double FreeTop { get { return Math.Max(3*Fireball,Math.Min(3000*Math.Pow(Kt,0.25),40000)*Numbers.Clamp(1.2*Air,0.2,1)); } }
+        // (1.2.3) The tropopause: above it the air is stable, and a rising cloud loses its buoyancy. The part of the climb
+        // that would have been above it is cut to 40% (a big cloud punches partway into the stratosphere), and the cloud
+        // can't climb past most of the atmosphere.
+        public double Top
+        {
+            get
+            {
+                double from=Math.Max(Tropopause,Altitude), free=Altitude+FreeTop;
+                double top=free>from?from+0.4*(free-from):free;
+                top=Math.Min(top,Altitude+Math.Max(0.85*AirTop-Altitude,0));
+                return Math.Max(3*Fireball,top-Altitude);
+            }
+        }
+        // How much of the climb was stopped by the stable air above the tropopause (0..1): that much of the cap spreads
+        // out sideways into a flattened anvil.
+        public double Pancake
+        {
+            get
+            {
+                double from=Math.Max(Tropopause,Altitude), free=Altitude+FreeTop;
+                return free>from?Numbers.Clamp((free-from)/FreeTop*1.6,0,1):0;
+            }
+        }
+        // Thin air makes a thin cloud: less of it to carry the dust and condensed water.
+        public double Thickness { get { return Numbers.Clamp(1.2*Math.Sqrt(Numbers.Clamp(Air,0,1)),0.25,1); } }
         // (1.2.2) The rise's time scale: the cloud reaches 60% of its top at 2x, 90% at 4x (a game's half-minute for a big
         // one, not the real ten minutes, so the mushroom forms while it's watched).
         public double RiseSeconds { get { return Numbers.Clamp(5*Math.Pow(Kt,0.1),4,24); } }
-        public double CapFinal { get { return Math.Max(1.4*Fireball,0.3*Top); } }
+        public double CapFinal { get { return Math.Max(1.4*Fireball,0.3*Top)*(1+0.6*Pancake); } }
         public double Life { get { return Space?4.5:Numbers.Clamp(8*RiseSeconds,30,240); } }
         // The shock's time scale: the condensation dome round the fireball and the dust it throws off the ground.
         public double ShockSeconds { get { return Numbers.Clamp(0.6*Math.Pow(Kt,0.15),0.4,5); } }
@@ -41,7 +72,7 @@ namespace VFXReconfigured.Core
 
         public BlastCloudState At(double age)
         {
-            var s=new BlastCloudState { Age=age };
+            var s=new BlastCloudState { Age=age, Squash=1 };
             if(age<0||age>=Life) return s;
             s.Visible=true;
             double rf=Fireball, grow=GrowSeconds;
@@ -69,20 +100,26 @@ namespace VFXReconfigured.Core
             s.CapHeight=Top*risen;
             s.CapRadius=rf*formed+(CapFinal-rf)*Math.Min(1,1.15*risen);
             s.Roll=Smooth(0.25,1.5,x);
+            // (1.2.3) stalled under the tropopause: the cap flattens and keeps spreading out sideways
+            double pan=Pancake;
+            s.CapRadius*=1+0.5*pan*Smooth(2.5,7,x);
+            s.Squash=(1+0.2*s.Roll)*(1+1.8*pan*Smooth(1.2,4,x));
             double ground=Height<1e8?Height:1e9;
             s.Ground=ground;
             s.StemStrength=StemShare*Smooth(0.35,1.8,x);
-            s.StemRadius=0.3*s.CapRadius;
+            s.StemRadius=0.3*s.CapRadius/((1+0.6*pan)*(1+0.5*pan*Smooth(2.5,7,x)));   // (the stem doesn't spread with the anvil)
             s.StemTop=s.CapHeight;   // (fading out over the half radius below: into the cap's underside)
             s.Heat=Math.Exp(-age/CoolSeconds);
             s.Glow=Look==CloudLook.Mushroom?Math.Max(s.Heat,0.6*Math.Exp(-age/(20*CoolSeconds))):Math.Max(s.Heat,0.3*Math.Exp(-age/(5*CoolSeconds)));
             s.Halo=Look==CloudLook.Antimatter?Math.Exp(-age/0.6)*Numbers.Clamp(Air,0,1):0;
-            s.Smoke=1-Smooth(0.7*Life,Life,age);
+            s.Smoke=(1-Smooth(0.7*Life,Life,age))*Thickness;
             // The shock: a thin white condensation dome racing out from the fireball and gone in a few seconds; near the
             // ground, a ring of dust thrown up and rolling outward (the base surge), settling over the cloud's life.
             double ts=ShockSeconds;
             s.ShockRadius=rf*(1.05+5*(1-Math.Exp(-age/(2.5*ts))));
             s.ShockStrength=Numbers.Clamp(Air,0,1)*Smooth(0,0.15*ts,age)*Math.Exp(-age/(1.2*ts));
+            // (1.2.3) the shock runs faster into the thinner air above: the dome stretches upward
+            s.ShockStretch=Numbers.Clamp(s.ShockRadius/(2*ScaleHeight),0,1.5);
             double nearGround=Numbers.Clamp(1.5-Height/(2*rf),0,1);
             s.SurgeRadius=rf*(0.9+3.4*(1-Math.Exp(-age/(3*ts))));
             s.SurgeHeight=0.05*rf+0.07*s.SurgeRadius;
@@ -91,7 +128,7 @@ namespace VFXReconfigured.Core
             double top=s.CapHeight+1.1*s.CapRadius;
             double side=1.4*s.CapRadius;
             if(s.Halo>0.01) { bottom=Math.Min(bottom,-2.3*rf*formed); top=Math.Max(top,2.3*rf*formed); side=Math.Max(side,2.3*rf*formed); }
-            if(s.ShockStrength>0.01) { double r=1.15*s.ShockRadius; bottom=Math.Min(bottom,-Math.Min(r,ground)); top=Math.Max(top,r); side=Math.Max(side,r); }
+            if(s.ShockStrength>0.01) { double r=1.15*s.ShockRadius*(1+s.ShockStretch); bottom=Math.Min(bottom,-Math.Min(r,ground)); top=Math.Max(top,r); side=Math.Max(side,r); }
             if(s.SurgeStrength>0.01) { bottom=Math.Min(bottom,-ground); top=Math.Max(top,-ground+1.5*s.SurgeHeight); side=Math.Max(side,1.3*s.SurgeRadius); }
             s.BoundCentre=0.5*(bottom+top);
             double half=0.5*(top-bottom);
@@ -131,6 +168,8 @@ namespace VFXReconfigured.Core
         public double ShellRadius, ShellThickness, ShellGlow;   // in space
         public double Wash, Glare;                         // 1.2.2: the flash's white-out of the screen and glare round the burst
         public double ShockRadius, ShockStrength;          // the condensation dome
+        public double ShockStretch;                        // 1.2.3: how much farther it reaches straight up (0..1.5: x(1+this))
+        public double Squash;                              // 1.2.3: the cap's height squeezed by this (stalled under the tropopause)
         public double SurgeRadius, SurgeHeight, SurgeStrength;   // the dust ring along the ground
         public double BoundCentre, BoundRadius;            // a sphere round it all (centre on the axis)
     }

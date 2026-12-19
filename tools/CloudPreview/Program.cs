@@ -10,20 +10,27 @@ static class Program
     {
         string dir=args.Length>0?args[0]:"cloud-preview";
         Directory.CreateDirectory(dir);
-        var cases=new (string name,CloudLook look,double kt,double air,double height)[]
+        var cases=new (string name,CloudLook look,double kt,double air,double height,double alt)[]
         {
-            ("antimatter-500Mt-ground",CloudLook.Antimatter,500000,1,5),
-            ("antimatter-5kt-ground",CloudLook.Antimatter,5,1,5),
-            ("antimatter-0.5kt-air",CloudLook.Antimatter,0.5,0.8,600),
-            ("mushroom-1kt-ground",CloudLook.Mushroom,1,1,5),
-            ("antimatter-5kt-space",CloudLook.Antimatter,5,0,1e9),
-            ("antimatter-rod-0.002kt",CloudLook.Antimatter,0.002,1,2),
+            // (Kerbin-like air: scale height 5.6 km, tropopause 12 km, top 70 km; alt = the burst's altitude)
+            ("kerbin-500Mt-ground",CloudLook.Antimatter,500000,1,5,0),
+            ("kerbin-5Mt-ground",CloudLook.Antimatter,5000,1,5,0),
+            ("kerbin-50kt-at-18km",CloudLook.Antimatter,50,0.08,18000,18000),
+            ("kerbin-5kt-ground",CloudLook.Antimatter,5,1,5,0),
+            ("antimatter-500Mt-ground",CloudLook.Antimatter,500000,1,5,-1),
+            ("antimatter-5kt-ground",CloudLook.Antimatter,5,1,5,-1),
+            ("antimatter-0.5kt-air",CloudLook.Antimatter,0.5,0.8,600,-1),
+            ("mushroom-1kt-ground",CloudLook.Mushroom,1,1,5,-1),
+            ("antimatter-5kt-space",CloudLook.Antimatter,5,0,1e9,-1),
+            ("antimatter-rod-0.002kt",CloudLook.Antimatter,0.002,1,2,-1),
         };
         double[] times={0.3,2,6,12,20,35,60};
         if(args.Length>1) times=Array.ConvertAll(args[1].Split(','),double.Parse);
         foreach(var c in cases)
         {
             var plan=new BlastCloudPlan{Look=c.look,Kilotons=c.kt,Air=c.air,Height=c.height,Seed=3.7f};
+            if(c.alt>=0) { plan.Altitude=c.alt; plan.ScaleHeight=5600; plan.Tropopause=12000; plan.AirTop=70000; }
+            string only=Environment.GetEnvironmentVariable("ONLY"); if(only!=null&&!c.name.Contains(only)) continue;
             var last=plan.At(Math.Min(times[times.Length-1],plan.Life*0.9));
             double frameR=plan.Space?4.6*plan.Fireball:Math.Max(last.BoundRadius,plan.Fireball*2.5);
             double frameY=plan.Space?0:last.BoundCentre;
@@ -37,7 +44,7 @@ static class Program
                 Render(field,s,W,H,each?Math.Max(Math.Max(s.CapHeight,s.CapRadius)*0.75,plan.Fireball*1.2):frameR,each?(plan.Space?0:0.5*(s.CapHeight-Math.Min(s.Ground,s.CapHeight))):frameY,(x,y,r,g,b)=>{int i=((y*times.Length*W)+f*W+x)*3;sheet[i]=r;sheet[i+1]=g;sheet[i+2]=b;});
             }
             Png(Path.Combine(dir,c.name+".png"),times.Length*W,H,sheet);
-            Console.WriteLine($"{c.name}: fireball {plan.Fireball:0} m, top {plan.Top:0} m, rise {plan.RiseSeconds:0.#} s, life {plan.Life:0} s, shock {plan.ShockSeconds:0.##} s");
+            Console.WriteLine($"{c.name}: fireball {plan.Fireball:0} m, top {plan.Top:0} m (free {plan.FreeTop:0}), pancake {plan.Pancake:0.##}, rise {plan.RiseSeconds:0.#} s, life {plan.Life:0} s, shock {plan.ShockSeconds:0.##} s");
         }
     }
     static void Render(CloudField field,BlastCloudState s,int W,int H,double frameR,double frameY,Action<int,int,byte,byte,byte> put)

@@ -205,7 +205,9 @@ namespace VFXReconfigured.Ksp
             if(settings.OwnExplosions&&BlastClouds.Available)
             {
                 var cloud=new BlastCloudPlan { Look=look=="mushroom"?CloudLook.Mushroom:CloudLook.Antimatter, Kilotons=d.Info.TntKg/1e6, Air=air,
-                    Height=ground?Vector3.Distance(d.Position,below):1e9, Seed=(float)((++seed%997)*0.731) };
+                    Height=ground?Vector3.Distance(d.Position,below):1e9, Seed=(float)((++seed%997)*0.731),
+                    Altitude=altitude, ScaleHeight=AirProfile.ScaleHeight(body,altitude), Tropopause=AirProfile.Tropopause(body),
+                    AirTop=body.atmosphere?body.atmosphereDepth:1e9 };
                 Suppress(d.Position,Mathf.Max(nuclear?800:60,3*(float)cloud.Fireball),nuclear,"drawn as its own "+look+" explosion");
                 BlastClouds.Add(cloud,d.Position,body);
                 Note(d,"its own "+look+" explosion");

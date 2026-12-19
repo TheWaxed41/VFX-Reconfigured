@@ -35,6 +35,7 @@ Shader "VFXReconfigured/BlastCloud"
         _BcShock ("Shock radius, strength, surge radius, surge height", Vector) = (0,0,0,1)
         _BcFlash ("Wash, glare, surge strength, -", Vector) = (0,0,0,0)
         _BcOrigin ("The burst (world), near camera", Vector) = (0,0,0,0)
+        _BcAtmos ("Cap squash, shock stretch, burst altitude, scale height", Vector) = (1,0,0,1000000)
         _BcNoise ("Noise volume", 3D) = "" {}
     }
     SubShader
@@ -53,7 +54,7 @@ Shader "VFXReconfigured/BlastCloud"
             UNITY_DECLARE_DEPTH_TEXTURE(_CameraDepthTexture);
             float4x4 _BcFrame;
             float4 _BcShape0, _BcShape1, _BcHeat, _BcShell, _BcTime, _BcBound, _BcClip;
-            float4 _BcHot, _BcWarm, _BcCool, _BcAlbedo, _BcHaloCol, _BcSun, _BcSunCol, _BcSky, _BcShock, _BcFlash, _BcOrigin;
+            float4 _BcHot, _BcWarm, _BcCool, _BcAlbedo, _BcHaloCol, _BcSun, _BcSunCol, _BcSky, _BcShock, _BcFlash, _BcOrigin, _BcAtmos;
             sampler3D _BcNoise;
             static const float3 DustCol=float3(0.62,0.56,0.48);
             struct v2f { float4 pos:SV_POSITION; float3 view:TEXCOORD0; float4 screen:TEXCOORD1; };
@@ -77,7 +78,7 @@ Shader "VFXReconfigured/BlastCloud"
                 float rxz=length(q.xz);
                 // The cap: a ball that flattens and rolls into a thick ring (its gas up the outside, in over the top).
                 float M=0.42*R*roll, m=R-M;
-                float dy=q.y*(1+0.2*roll)*(q.y<0?1+0.35*roll:1), dr=rxz-M;
+                float dy=q.y*_BcAtmos.x*(q.y<0?1+0.35*roll:1), dr=rxz-M;
                 float dt=sqrt(dr*dr+dy*dy)/m;                       // 0 on the cap's core (ring), 1 at its surface
                 float seed=_BcTime.y, age=_BcTime.x;
                 float3 np=p*(1/(1.6*R))+float3(seed,seed*0.37,seed*0.71)+float3(0,-0.04*age*saturate(roll+0.2)/max(1,R/300),0);
@@ -112,12 +113,16 @@ Shader "VFXReconfigured/BlastCloud"
                     float det=0.65*nb+0.35*na;
                     d=saturate(d*(1.35-0.9*(1-det))-0.12*(1-det));
                 }
-                // The condensation dome: a thin, frayed white shell racing out.
+                // The condensation dome: a thin, frayed white shell racing out, reaching farther up into the thinner air, and
+                // only where there's moisture to condense (thinning out with height).
                 float shockR=_BcShock.x, shockS=_BcShock.y;
                 if(shockS>0.001&&above>0)
                 {
-                    float x=(length(p)-shockR)/(0.06*max(shockR,1));
-                    float dome=saturate((1-x*x)*1.2+(pw-0.5)*2.5)*shockS*0.45;
+                    float r=length(p), up=p.y/max(r,1e-3), stretch=_BcAtmos.y;
+                    float rs=max(shockR*(1+stretch*max(up,0)-0.15*stretch*max(-up,0)),1);
+                    float x=(r-rs)/(0.06*rs);
+                    float wet=exp(-max(_BcAtmos.z+p.y,0)/(2*_BcAtmos.w));
+                    float dome=saturate((1-x*x)*1.2+(pw-0.5)*2.5)*shockS*0.45*wet;
                     if(dome>d) { dust=0; heat=0; d=dome; }
                 }
                 return d;

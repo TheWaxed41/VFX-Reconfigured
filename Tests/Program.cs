@@ -59,6 +59,15 @@ class Program
         Check(air.At(3).SurgeStrength>0.5&&air.At(6).SurgeRadius>air.At(1).SurgeRadius&&new BlastCloudPlan{Kilotons=5,Air=1,Height=5000}.At(3).SurgeStrength==0,"A ground burst throws up a spreading ring of dust; a high air burst does not");
         Check(air.At(0.02).Wash>0.9&&air.At(2).Wash<0.01&&air.At(0.5).Glare>air.At(0.5).Wash,"The flash whites out the screen for a moment; its glare lasts a little longer");
         var b3=huge.At(3); Check(b3.BoundCentre+b3.BoundRadius>=b3.ShockRadius&&b3.BoundRadius>=b3.SurgeRadius,"The bounding sphere holds the dome and the dust ring");
+        Func<double,double,double,BlastCloudPlan> kerbin=(kt,alt,airK)=>new BlastCloudPlan{Look=CloudLook.Antimatter,Kilotons=kt,Air=airK,Height=alt>0?alt:5,Altitude=alt,ScaleHeight=5600,Tropopause=12000,AirTop=70000};
+        var small=kerbin(5,0,1); var big=kerbin(5000,0,1); var bigFree=new BlastCloudPlan{Look=CloudLook.Antimatter,Kilotons=5000,Air=1,Height=5};
+        Check(small.Pancake==0&&Math.Abs(small.Top-small.FreeTop)<1e-6,"A small cloud that stays under the tropopause is unchanged by it");
+        Check(big.Top<bigFree.Top&&big.Top>12000&&big.Pancake>0.5,"A big cloud stalls at the tropopause, punching only partway past it");
+        var bl=big.At(80); var bf=bigFree.At(80);
+        Check(bl.Squash>2&&bl.CapRadius>bf.CapRadius&&bl.StemRadius<0.5*bl.CapRadius,"Stalled under the tropopause, its cap flattens and spreads out into an anvil over a narrow stem");
+        var high=kerbin(50,18000,0.08);
+        Check(high.Pancake>0.9&&high.Top<high.FreeTop&&high.Thickness<0.6,"A burst above the tropopause barely climbs, spreads flat and leaves a thin cloud");
+        Check(big.At(2).ShockStretch>0.1&&bigFree.At(2).ShockStretch<0.001,"The shock dome stretches up into the thinner air above");
         Check(new BlastCloudPlan{Look=CloudLook.Mushroom}.GlowFloor>new BlastCloudPlan{Look=CloudLook.Antimatter}.GlowFloor,"The Mushroom Bomb's green glows on in its cloud; antimatter's only faintly");
     }
     static void Main()

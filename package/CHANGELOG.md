@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.2.3
+- The antimatter and mushroom explosions follow the atmosphere they go off in. The atmosphere is read from the planet
+  itself: its tropopause comes from the planet's temperature curve, and its scale height from the pressure at the burst.
+  - A cloud that would climb past the tropopause stalls there. Bigger ones punch partway into the stratosphere. The cap
+    then flattens and keeps spreading sideways into a wide anvil over a narrow stem. Small clouds that stay below the
+    tropopause keep their usual mushroom.
+  - A burst above the tropopause barely climbs and spreads out flat.
+  - In thin air the cloud is thinner and more see-through.
+  - The shock's condensation dome stretches upward into the thinner air, and forms only in the moister lower air.
+- The shader bundle changed again: rebuild it.
+
 ## 1.2.2
 - The antimatter and mushroom explosions reworked after the first test in game:
   - a mushroom cloud, not a blob: the cloud rises on a faster, game-length timeline (a 500 Mt burst is a full mushroom

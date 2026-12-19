@@ -35,7 +35,7 @@ namespace VFXReconfigured.Rendering
             WarmId=Shader.PropertyToID("_BcWarm"), CoolId=Shader.PropertyToID("_BcCool"), AlbedoId=Shader.PropertyToID("_BcAlbedo"),
             HaloColId=Shader.PropertyToID("_BcHaloCol"), SunId=Shader.PropertyToID("_BcSun"), SunColId=Shader.PropertyToID("_BcSunCol"),
             SkyId=Shader.PropertyToID("_BcSky"), ShockId=Shader.PropertyToID("_BcShock"), FlashId=Shader.PropertyToID("_BcFlash"),
-            OriginId=Shader.PropertyToID("_BcOrigin"), NoiseId=Shader.PropertyToID("_BcNoise");
+            OriginId=Shader.PropertyToID("_BcOrigin"), AtmosId=Shader.PropertyToID("_BcAtmos"), NoiseId=Shader.PropertyToID("_BcNoise");
         static Texture3D noise;
         // (1.2.2) The noise volume (Core/CloudNoise.cs), made once.
         static Texture3D Noise()
@@ -158,6 +158,7 @@ namespace VFXReconfigured.Rendering
                 Vector3 origin=c.At+c.Up*(float)Math.Max(s.CapHeight,0.5*c.Plan.Fireball*Math.Min(1,c.Plan.StemShare+0.2));
                 block.SetVector(OriginId,new Vector4(origin.x,origin.y,origin.z,near?1:0));
                 block.SetTexture(NoiseId,Noise());
+                block.SetVector(AtmosId,new Vector4((float)s.Squash,(float)s.ShockStretch,(float)c.Plan.Altitude,(float)Math.Min(c.Plan.ScaleHeight,1e7)));
                 buffer.DrawMesh(quad,Matrix4x4.identity,Material,0,0,block);
             }
         }
