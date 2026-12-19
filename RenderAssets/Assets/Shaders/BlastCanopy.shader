@@ -1,0 +1,202 @@
+Shader "VFXReconfigured/BlastCanopy"
+{
+    // VFX Reconfigured 1.3: the Mushroom Bomb's lingering cloud deck (Core/Canopy.cs; Rendering/Canopies.cs sets these
+    // every frame), drawn on a quad over the whole view in the deck's own frame (_CnFrame: world to deck, its middle at
+    // sea level at the origin, +Y up there; the planet's centre at (0,-radius,0), so the deck follows the planet's curve).
+    //  pass 0: what's under it: the scene darkened and tinted green by the sunlight the deck stops on its way to each
+    //          point, and the sky's light it stops overhead (multiplied in: Blend DstColor Zero); lightning flashes light
+    //          the ground under them;
+    //  pass 1: the deck: a thick, lumpy, dark layer (its underside sagging in lumps), lit from above by the sun, dark
+    //          beneath, lit from inside by lightning.
+    // Its noise is the blast cloud's (_BcNoise, Core/CloudNoise.cs).
+    Properties
+    {
+        _CnShape ("Planet radius, middle altitude, half thickness, radius", Vector) = (600000,15000,2000,50000)
+        _CnLook ("Opacity, optical depth, seed, age", Vector) = (1,6,0,0)
+        _CnBound ("Bound centre height, radius, -, -", Vector) = (0,60000,0,0)
+        _CnClip ("This camera's depth range: from, to (m)", Vector) = (0,1000000,0,0)
+        _CnSun ("Sun direction (deck frame), daylight", Vector) = (0.5,0.8,0.3,1)
+        _CnSunCol ("Sun colour", Color) = (1,0.96,0.9,1)
+        _CnSky ("Sky light", Color) = (0.45,0.55,0.7,1)
+        _CnTint ("The light it lets through", Color) = (0.35,1,0.3,1)
+        _CnAlbedo ("Its colour", Color) = (0.11,0.16,0.09,1)
+        _BcNoise ("Noise volume", 3D) = "" {}
+    }
+    CGINCLUDE
+    #include "UnityCG.cginc"
+    UNITY_DECLARE_DEPTH_TEXTURE(_CameraDepthTexture);
+    float4x4 _CnFrame;
+    float4 _CnShape, _CnLook, _CnBound, _CnClip, _CnSun, _CnSunCol, _CnSky, _CnTint, _CnAlbedo;
+    float4 _CnBolts[4], _CnBoltCols[4];   // lightning: where (deck frame), radius; colour x brightness
+    sampler3D _BcNoise;
+    struct v2f { float4 pos:SV_POSITION; float3 view:TEXCOORD0; float4 screen:TEXCOORD1; };
+    v2f vert(float4 vertex:POSITION)
+    {
+        v2f o;
+        float3 v=float3(vertex.x*1.5/UNITY_MATRIX_P[0][0],vertex.y*1.5/UNITY_MATRIX_P[1][1],-1);
+        o.pos=mul(UNITY_MATRIX_P,float4(v,1));
+        o.view=v;
+        o.screen=ComputeScreenPos(o.pos);
+        return o;
+    }
+    float3 Centre() { return float3(0,-_CnShape.x,0); }
+    float Alt(float3 p) { return length(p-Centre())-_CnShape.x; }
+    // Along the ground from the deck's middle (m).
+    float Along(float3 p) { float3 u=normalize(p-Centre()); return acos(clamp(u.y,-1,1))*_CnShape.x; }
+    float Seed() { return _CnLook.z; }
+    // How much of the deck lies over p (0..1), its edge frayed.
+    float Cover(float3 p)
+    {
+        float R=_CnShape.w;
+        float n=tex3Dlod(_BcNoise,float4(p.x/30000+Seed(),p.z/30000,0.37+0.1*Seed(),0)).r;
+        return 1-smoothstep(0.75*R,R,Along(p)+(n-0.5)*0.35*R);
+    }
+    // Rays (camera, direction) in the deck's frame for this pixel, and the scene's distance along it.
+    void Ray(v2f i,out float3 o,out float3 d,out float scene,out float eye,out float perZ)
+    {
+        float3 dv=normalize(i.view);
+        float3 dw=mul(transpose((float3x3)UNITY_MATRIX_V),dv);
+        d=normalize(mul((float3x3)_CnFrame,dw));
+        o=mul(_CnFrame,float4(_WorldSpaceCameraPos,1)).xyz;
+        eye=LinearEyeDepth(SAMPLE_DEPTH_TEXTURE_PROJ(_CameraDepthTexture,UNITY_PROJ_COORD(i.screen)));
+        perZ=1/max(-dv.z,1e-4);
+        scene=eye*perZ;
+    }
+    float3 BoltLight(float3 p,float spread)
+    {
+        float3 c=0;
+        for(int k=0;k<4;k++)
+        {
+            float3 b=p-_CnBolts[k].xyz; float r=_CnBolts[k].w*spread;
+            c+=_CnBoltCols[k].rgb*exp(-dot(b,b)/(r*r));
+        }
+        return c;
+    }
+    ENDCG
+    SubShader
+    {
+        Tags { "Queue"="Transparent+35" "RenderType"="Transparent" "IgnoreProjector"="True" }
+        // 0: the scene under it, darkened and tinted.
+        Pass
+        {
+            Cull Off ZWrite Off ZTest Always
+            Blend DstColor Zero
+            CGPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma target 3.0
+            #pragma only_renderers d3d11 glcore metal
+            float4 frag(v2f i):SV_Target
+            {
+                float3 o,d; float scene,eye,perZ;
+                Ray(i,o,d,scene,eye,perZ);
+                // (the sky, and what the other camera draws: not this pass's)
+                if(eye>=_ProjectionParams.z*0.995||eye<_CnClip.x||eye>=_CnClip.y*0.995) return 1;
+                float3 p=o+d*scene;
+                float mid=_CnShape.y, thick=_CnShape.z, opacity=_CnLook.x, depth=_CnLook.y;
+                if(Alt(p)>mid+thick) return 1;
+                // The sunlight: where its ray to p crosses the deck's middle.
+                float3 L=_CnSun.xyz;
+                float3 oc=p-Centre();
+                float Rm=_CnShape.x+mid;
+                float b=dot(oc,L), c=dot(oc,oc)-Rm*Rm, disc=b*b-c;
+                float through=1;
+                if(disc>0)
+                {
+                    float t=c<0?-b+sqrt(disc):0;
+                    float3 q=p+L*t;
+                    float up=dot(L,normalize(q-Centre()));
+                    through=exp(-depth*Cover(q)*opacity*min(1/max(up,0.12),4));
+                }
+                // The sky's light, from overhead.
+                float overhead=exp(-depth*0.5*Cover(p)*opacity);
+                float3 m=lerp(_CnTint.rgb*0.16,1,through)*lerp(_CnTint.rgb*0.45+0.1,1,overhead);
+                m+=BoltLight(p,3)*0.6*(1-overhead);
+                return float4(m,1);
+            }
+            ENDCG
+        }
+        // 1: the deck.
+        Pass
+        {
+            Cull Off ZWrite Off ZTest Always
+            Blend One OneMinusSrcAlpha
+            CGPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma target 3.0
+            #pragma only_renderers d3d11 glcore metal
+            // Density (0..1) at p, and the deck's top and bottom there.
+            float Density(float3 p,float alt,out float top,out float bot)
+            {
+                float mid=_CnShape.y, thick=_CnShape.z;
+                float3 np=p/7000+float3(Seed(),0.37*Seed(),0.71*Seed())+float3(_CnLook.w*0.00003,0,0);
+                float4 n=tex3Dlod(_BcNoise,float4(np,0));
+                top=mid+thick*(0.8+0.7*(n.r-0.5));
+                bot=mid-thick*(0.8+1.0*(n.g-0.5));                    // (its underside sagging in lumps)
+                float v=saturate(min(top-alt,alt-bot)/(0.3*thick));
+                if(v<=0) return 0;
+                float cov=Cover(p);
+                if(cov<=0) return 0;
+                float nb=tex3Dlod(_BcNoise,float4(np*4.3+float3(0.31,0.17,0.53),0)).b;
+                return v*cov*saturate(0.55+0.9*nb)*_CnLook.x;
+            }
+            // Where a ray from o along d meets a sphere (centre, radius): false if it doesn't.
+            bool Sphere(float3 o,float3 d,float3 centre,float radius,out float t0,out float t1)
+            {
+                float3 oc=o-centre;
+                float b=dot(oc,d), c=dot(oc,oc)-radius*radius, disc=b*b-c;
+                t0=0; t1=0;
+                if(disc<=0) return false;
+                float sq=sqrt(disc); t0=-b-sq; t1=-b+sq;
+                return true;
+            }
+            float4 frag(v2f i):SV_Target
+            {
+                float3 o,d; float scene,eye,perZ;
+                Ray(i,o,d,scene,eye,perZ);
+                float mid=_CnShape.y, thick=_CnShape.z, Rb=_CnShape.x;
+                // The deck's span: in its bounding sphere, inside the shell it lies in (the first stretch of it).
+                float b0,b1,a0,a1,i0,i1;
+                if(!Sphere(o,d,float3(0,_CnBound.x,0),_CnBound.y,b0,b1)) return 0;
+                if(!Sphere(o,d,Centre(),Rb+mid+1.5*thick,a0,a1)) return 0;
+                float s0=max(max(b0,a0),0), s1=min(b1,a1);
+                if(Sphere(o,d,Centre(),Rb+mid-1.5*thick,i0,i1))
+                {
+                    if(length(o-Centre())<Rb+mid-1.5*thick) s0=max(s0,i1);   // (from under it: from where the ray comes out of the inner sphere)
+                    else if(i0>s0) s1=min(s1,i0);                           // (from above or in it: until the ray goes below it)
+                }
+                s0=max(s0,_CnClip.x*perZ); s1=min(min(s1,scene),_CnClip.y*perZ);
+                if(s1<=s0) return 0;
+                const int N=48;
+                float ds=(s1-s0)/N;
+                float jit=frac(sin(dot(i.pos.xy,float2(12.9898,78.233)))*43758.5453);
+                float sigma=_CnLook.y/(2*thick);
+                float3 L=_CnSun.xyz;
+                float phase=0.6+0.4*dot(d,L);
+                float3 col=0; float T=1;
+                [loop] for(int k=0;k<N;k++)
+                {
+                    if(T<0.01) break;
+                    float3 p=o+d*(s0+(k+jit)*ds);
+                    float alt=Alt(p);
+                    float top,bot;
+                    float dens=Density(p,alt,top,bot);
+                    if(dens<=0.002) continue;
+                    float ab=1-exp(-sigma*dens*ds);
+                    float3 up=normalize(p-Centre());
+                    float lUp=dot(L,up);
+                    // (the sunlight in it: through the deck above, from its top)
+                    float sun=exp(-_CnLook.y*_CnLook.x*saturate((top-alt)/max(top-bot,1))/max(lUp,0.15))*_CnSun.w*saturate(lUp*4+0.3);
+                    float amb=0.12+0.88*saturate((alt-bot)/max(top-bot,1));   // (dark underneath)
+                    float3 c=_CnAlbedo.rgb*(_CnSunCol.rgb*(sun*phase*1.3)+_CnSky.rgb*(amb*0.8))+BoltLight(p,1)*3;
+                    col+=c*(T*ab);
+                    T*=1-ab;
+                }
+                return float4(max(col,0),1-T);
+            }
+            ENDCG
+        }
+    }
+    Fallback Off
+}

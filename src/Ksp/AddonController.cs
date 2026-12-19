@@ -125,7 +125,10 @@ namespace VFXReconfigured.Ksp
             {
                 EffectsApi.Refresh();
                 Recolours.Tick();
+                Lightning.Enabled=settings.Lightning&&settings.OwnExplosions;
                 BlastClouds.Tick();
+                Canopies.Tick();
+                Lightning.Tick();
                 if(settings.Structure!=structure&&pool.Quiet) Rebuild();
                 bool drawing=!(MapView.MapIsEnabled||TimeWarp.CurrentRate>4);
                 // (watching BDArmory even with the effects off: VEFX's explosions under BDNukes are still taken away)
@@ -210,6 +213,14 @@ namespace VFXReconfigured.Ksp
                     AirTop=body.atmosphere?body.atmosphereDepth:1e9 };
                 Suppress(d.Position,Mathf.Max(nuclear?800:60,3*(float)cloud.Fireball),nuclear,"drawn as its own "+look+" explosion");
                 BlastClouds.Add(cloud,d.Position,body);
+                // (1.3) the Mushroom Bomb leaves a dark deck high up that spreads out and stays for days
+                if(look=="mushroom"&&!cloud.Space&&body.atmosphere&&settings.LingeringClouds&&Canopies.Available)
+                {
+                    var deck=CanopyPlan.ForCloud(cloud,body.Radius,KSPUtil.dateTimeFormatter!=null?KSPUtil.dateTimeFormatter.Day:21600);
+                    deck.Body=body.bodyName; deck.Lat=body.GetLatitude(d.Position); deck.Lon=body.GetLongitude(d.Position);
+                    deck.StartUT=Planetarium.GetUniversalTime();
+                    Canopies.Add(deck);
+                }
                 Note(d,"its own "+look+" explosion");
                 return;
             }

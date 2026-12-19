@@ -1,0 +1,66 @@
+using System;
+using VFXReconfigured.Core;
+// A copy of BlastCanopy.shader in C# (both passes), for tuning the Mushroom Bomb's lingering deck: keep the two the same.
+sealed class CanopyField
+{
+    public float Rb=600000, Mid, Half, R, Opacity=1, Depth=6, Seed=3.7f, Age;
+    public F3 Sun=new F3(0.4f,0.8f,0.3f).Norm, SunCol=new F3(1,0.96f,0.9f), Sky=new F3(0.45f,0.55f,0.7f);
+    public F3 Tint=new F3(0.35f,1,0.3f), Albedo=new F3(0.11f,0.16f,0.09f);
+    public F3 BoltAt=new F3(0,-1e7f,0), BoltCol; public float BoltR=1;
+    static readonly byte[] Vol=CloudNoise.Volume;
+    F3 Centre=>new F3(0,-Rb,0);
+    static float Sat(float x)=>Math.Clamp(x,0,1);
+    static float SmoothStep(float a,float b,float x){float t=Sat((x-a)/(b-a));return t*t*(3-2*t);}
+    static F3 Tex(F3 p){CloudNoise.Sample(Vol,CloudNoise.Size,p.x,p.y,p.z,out float r,out float g,out float b,out float a);return new F3(r,g,b);}
+    static float TexA(F3 p){CloudNoise.Sample(Vol,CloudNoise.Size,p.x,p.y,p.z,out _,out _,out float b,out _);return b;}
+    public float Alt(F3 p)=>(p-Centre).Len-Rb;
+    float Along(F3 p){F3 u=(p-Centre).Norm;return MathF.Acos(Math.Clamp(u.y,-1,1))*Rb;}
+    public float Cover(F3 p){float n=Tex(new F3(p.x/30000+Seed,p.z/30000,0.37f+0.1f*Seed)).x;return 1-SmoothStep(0.75f*R,R,Along(p)+(n-0.5f)*0.35f*R);}
+    F3 BoltLight(F3 p,float spread){F3 b=p-BoltAt;float r=BoltR*spread;return BoltCol*MathF.Exp(-F3.Dot(b,b)/(r*r));}
+    // pass 0
+    public F3 Under(F3 p)
+    {
+        if(Alt(p)>Mid+Half) return new F3(1,1,1);
+        F3 oc=p-Centre; float Rm=Rb+Mid;
+        float b=F3.Dot(oc,Sun), c=F3.Dot(oc,oc)-Rm*Rm, disc=b*b-c, through=1;
+        if(disc>0){float t=c<0?-b+MathF.Sqrt(disc):0;F3 q=p+Sun*t;float up=F3.Dot(Sun,(q-Centre).Norm);through=MathF.Exp(-Depth*Cover(q)*Opacity*MathF.Min(1/MathF.Max(up,0.12f),4));}
+        float overhead=MathF.Exp(-Depth*0.5f*Cover(p)*Opacity);
+        F3 a=F3.Lerp(Tint*0.16f,new F3(1,1,1),through), m=F3.Lerp(Tint*0.45f+new F3(0.1f,0.1f,0.1f),new F3(1,1,1),overhead);
+        return a*m+BoltLight(p,3)*(0.6f*(1-overhead));
+    }
+    float Density(F3 p,float alt,out float top,out float bot)
+    {
+        F3 np=p*(1/7000f)+new F3(Seed,0.37f*Seed,0.71f*Seed)+new F3(Age*0.00003f,0,0);
+        F3 n=Tex(np);
+        top=Mid+Half*(0.8f+0.7f*(n.x-0.5f)); bot=Mid-Half*(0.8f+1.0f*(n.y-0.5f));
+        float v=Sat(MathF.Min(top-alt,alt-bot)/(0.3f*Half)); if(v<=0) return 0;
+        float cov=Cover(p); if(cov<=0) return 0;
+        float nb=TexA(np*4.3f+new F3(0.31f,0.17f,0.53f));
+        return v*cov*Sat(0.55f+0.9f*nb)*Opacity;
+    }
+    static bool Sphere(F3 o,F3 d,F3 c,float r,out float t0,out float t1){F3 oc=o-c;float b=F3.Dot(oc,d),q=F3.Dot(oc,oc)-r*r,disc=b*b-q;t0=t1=0;if(disc<=0)return false;float s=MathF.Sqrt(disc);t0=-b-s;t1=-b+s;return true;}
+    // pass 1
+    public void March(F3 o,F3 d,float scene,float jit,out F3 col,out float alpha)
+    {
+        col=new F3(0,0,0); alpha=0;
+        double sag=(double)R*R/(2*Rb); float by=(float)(Mid-0.5*sag), br=(float)(Math.Sqrt((double)R*R+Math.Pow(0.5*sag+1.5*Half,2))*1.05+1000);
+        if(!Sphere(o,d,new F3(0,by,0),br,out float b0,out float b1)) return;
+        if(!Sphere(o,d,Centre,Rb+Mid+1.5f*Half,out float a0,out float a1)) return;
+        float s0=MathF.Max(MathF.Max(b0,a0),0), s1=MathF.Min(b1,a1);
+        if(Sphere(o,d,Centre,Rb+Mid-1.5f*Half,out float i0,out float i1))
+        { if((o-Centre).Len<Rb+Mid-1.5f*Half) s0=MathF.Max(s0,i1); else if(i0>s0) s1=MathF.Min(s1,i0); }
+        s1=MathF.Min(s1,scene); if(s1<=s0) return;
+        const int N=48; float ds=(s1-s0)/N, sigma=Depth/(2*Half), phase=0.6f+0.4f*F3.Dot(d,Sun), T=1;
+        for(int k=0;k<N&&T>0.01f;k++)
+        {
+            F3 p=o+d*(s0+(k+jit)*ds); float alt=Alt(p);
+            float dens=Density(p,alt,out float top,out float bot); if(dens<=0.002f) continue;
+            float ab=1-MathF.Exp(-sigma*dens*ds); float lUp=F3.Dot(Sun,(p-Centre).Norm);
+            float sun=MathF.Exp(-Depth*Opacity*Sat((top-alt)/MathF.Max(top-bot,1))/MathF.Max(lUp,0.15f))*Sat(lUp*4+0.3f);
+            float amb=0.12f+0.88f*Sat((alt-bot)/MathF.Max(top-bot,1));
+            F3 c=Albedo*(SunCol*(sun*phase*1.3f)+Sky*(amb*0.8f))+BoltLight(p,1)*3;
+            col=col+c*(T*ab); T*=1-ab;
+        }
+        alpha=1-T;
+    }
+}

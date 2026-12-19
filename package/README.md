@@ -1,4 +1,4 @@
-# VFX Reconfigured 1.2.3
+# VFX Reconfigured 1.3.0
 
 An addon to **Volumetric Explosion FX** (VEFX) and **Volumetric Ground FX** (VGFX) by Warnix, for Kerbal Space Program
 1.12.5. VEFX draws the explosions and VGFX the engine dust and steam; this addon draws what they have no picture of, over
@@ -33,7 +33,9 @@ Windows (DirectX 11). Its toolbar button opens the settings, in flight and at th
 **Far Future Weaponry's weapon looks** (with BDArmory): its antimatter weapons and Mushroom Bomb get an explosion of
 their own in place of VEFX's: a blinding flash and a white-hot fireball that grows, cools and rises, rolling into a
 mushroom cloud (with a stem when it went off near the ground), lit by the sun; a condensation dome races out
-and a ground burst throws up a ring of dust. Antimatter's fireball is clean and
+and a ground burst throws up a ring of dust. The Mushroom Bomb's cloud has green fire pulsing in its stem and cap, and
+lightning; it leaves a dark deck high in the sky that spreads out to about 100 km and stays for three game days (saved
+with the game), letting little light through and tinting what does get through green. Antimatter's fireball is clean and
 white-violet, with a short violet glow of ionised air round it, and leaves a pale cloud; the Mushroom Bomb's burns
 green and leaves a dark green cloud that keeps glowing. In space: a flash and a glowing shell of plasma that expands and
 fades. VGFX's ground effects stay. (Switched off in the settings, VEFX's explosion is recoloured instead, as before.)

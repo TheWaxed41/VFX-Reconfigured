@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.3.0
+- **Far Future Weaponry's Mushroom Bomb:**
+  - **Its mushroom cloud** has green fire lingering in its stem and the cap's core, glowing through gaps in darker
+    smoke and pulsing in waves up the stem. The fire dies down as the cloud goes. The cloud also lasts twice as long.
+  - **A lingering cloud:** a thick, dark deck high in the atmosphere (where the cap stalled) spreads out from the cap
+    to about 100 km over the first hour, at most a third of a small world's radius. It follows the planet's curve,
+    has a frayed edge and a lumpy, sagging underside, and is lit by the sun from above and dark beneath.
+  - **The deck stays for three game days** and thins out over the last one. It is saved with the game (a scenario,
+    VFXR_CANOPY nodes), so it survives time warp, scene changes and reloads.
+  - **Under the deck,** only a fraction of a percent of the sunlight gets through, less with the sun low, and much of
+    the sky's light is blocked too. What does get through is tinted green. The Mushroom Bomb's own cloud is lit the
+    same way under it.
+- **Lightning in the mushroom cloud and the deck:**
+  - Flashes light the cloud from inside, with two to four flickering return strokes.
+  - Some strike the ground or arc across the cap as jagged, branching bolts.
+  - A light follows the brightest nearby flash, and flashes light the ground under the deck.
+  - In the deck, flashes come mostly within 40 km of the camera, with a few across the rest of it. There's no
+    lightning above 4x time warp.
+- New settings (Explosion Effects): "Mushroom Bomb's lingering cloud" and "Lightning".
+- The shader bundle has a sixth shader (BlastCanopy): rebuild it.
+- tools/CloudPreview: CANOPY=1 renders the deck from below, from beside it and from above.
+
 ## 1.2.3
 - The antimatter and mushroom explosions follow the atmosphere they go off in. The atmosphere is read from the planet
   itself: its tropopause comes from the planet's temperature curve, and its scale height from the pressure at the burst.

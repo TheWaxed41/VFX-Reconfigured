@@ -44,7 +44,7 @@ namespace VFXReconfigured.Ksp
         {
             s.Enabled=Flag(n,"enabled",s.Enabled); s.ExoticFuels=Flag(n,"exoticFuels",s.ExoticFuels);
             s.BatterySparks=Flag(n,"batterySparks",s.BatterySparks); s.Recolours=Flag(n,"recolours",s.Recolours);
-            s.Lighting=Flag(n,"lighting",s.Lighting); s.Debug=Flag(n,"debug",s.Debug); s.HideOtherButtons=Flag(n,"hideOtherButtons",s.HideOtherButtons); s.OwnExplosions=Flag(n,"ownExplosions",s.OwnExplosions);
+            s.Lighting=Flag(n,"lighting",s.Lighting); s.Debug=Flag(n,"debug",s.Debug); s.HideOtherButtons=Flag(n,"hideOtherButtons",s.HideOtherButtons); s.OwnExplosions=Flag(n,"ownExplosions",s.OwnExplosions); s.LingeringClouds=Flag(n,"lingeringClouds",s.LingeringClouds); s.Lightning=Flag(n,"lightning",s.Lightning);
             s.MaxLights=(int)Number(n,"maxLights",s.MaxLights); s.MaxEffects=(int)Number(n,"maxEffects",s.MaxEffects);
             s.ParticlesPerEffect=(int)Number(n,"particlesPerEffect",s.ParticlesPerEffect); s.Distance=Number(n,"distance",s.Distance);
         }
@@ -52,7 +52,7 @@ namespace VFXReconfigured.Ksp
         {
             var n=new ConfigNode(Node);
             Add(n,"enabled",s.Enabled); Add(n,"exoticFuels",s.ExoticFuels); Add(n,"batterySparks",s.BatterySparks); Add(n,"recolours",s.Recolours);
-            Add(n,"lighting",s.Lighting); Add(n,"debug",s.Debug); Add(n,"hideOtherButtons",s.HideOtherButtons); Add(n,"ownExplosions",s.OwnExplosions); Add(n,"maxLights",s.MaxLights); Add(n,"maxEffects",s.MaxEffects);
+            Add(n,"lighting",s.Lighting); Add(n,"debug",s.Debug); Add(n,"hideOtherButtons",s.HideOtherButtons); Add(n,"ownExplosions",s.OwnExplosions); Add(n,"lingeringClouds",s.LingeringClouds); Add(n,"lightning",s.Lightning); Add(n,"maxLights",s.MaxLights); Add(n,"maxEffects",s.MaxEffects);
             Add(n,"particlesPerEffect",s.ParticlesPerEffect); Add(n,"distance",s.Distance);
             return n;
         }

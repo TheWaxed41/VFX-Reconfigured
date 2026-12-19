@@ -64,7 +64,14 @@ namespace VFXReconfigured.Core
         // one, not the real ten minutes, so the mushroom forms while it's watched).
         public double RiseSeconds { get { return Numbers.Clamp(5*Math.Pow(Kt,0.1),4,24); } }
         public double CapFinal { get { return Math.Max(1.4*Fireball,0.3*Top)*(1+0.6*Pancake); } }
-        public double Life { get { return Space?4.5:Numbers.Clamp(8*RiseSeconds,30,240); } }
+        // (1.3: the Mushroom Bomb's cloud lingers twice as long, its fire still burning in it)
+        public double Life { get { return Space?4.5:Look==CloudLook.Mushroom?Numbers.Clamp(16*RiseSeconds,60,400):Numbers.Clamp(8*RiseSeconds,30,240); } }
+        // (1.3) The Mushroom Bomb's fire lingers in its stem and the cap's core, pulsing, until the cloud starts to go.
+        public double LingerFire(double age)
+        {
+            if(Look!=CloudLook.Mushroom||Space) return 0;
+            return Smooth(0.5*CoolSeconds,2*CoolSeconds,age)*(1-Smooth(0.55*Life,0.9*Life,age));
+        }
         // The shock's time scale: the condensation dome round the fireball and the dust it throws off the ground.
         public double ShockSeconds { get { return Numbers.Clamp(0.6*Math.Pow(Kt,0.15),0.4,5); } }
         // How much of a stem it draws up: a burst within about three fireballs of the ground.
@@ -110,9 +117,10 @@ namespace VFXReconfigured.Core
             s.StemRadius=0.3*s.CapRadius/((1+0.6*pan)*(1+0.5*pan*Smooth(2.5,7,x)));   // (the stem doesn't spread with the anvil)
             s.StemTop=s.CapHeight;   // (fading out over the half radius below: into the cap's underside)
             s.Heat=Math.Exp(-age/CoolSeconds);
-            s.Glow=Look==CloudLook.Mushroom?Math.Max(s.Heat,0.6*Math.Exp(-age/(20*CoolSeconds))):Math.Max(s.Heat,0.3*Math.Exp(-age/(5*CoolSeconds)));
+            s.Glow=Look==CloudLook.Mushroom?Math.Max(s.Heat,0.6*Math.Exp(-age/(4*CoolSeconds))):Math.Max(s.Heat,0.3*Math.Exp(-age/(5*CoolSeconds)));
             s.Halo=Look==CloudLook.Antimatter?Math.Exp(-age/0.6)*Numbers.Clamp(Air,0,1):0;
             s.Smoke=(1-Smooth(0.7*Life,Life,age))*Thickness;
+            s.Linger=LingerFire(age);
             // The shock: a thin white condensation dome racing out from the fireball and gone in a few seconds; near the
             // ground, a ring of dust thrown up and rolling outward (the base surge), settling over the cloud's life.
             double ts=ShockSeconds;
@@ -139,7 +147,7 @@ namespace VFXReconfigured.Core
 
         // The look's colours: fire from hot to cool, the smoke's albedo, the ionised air's halo.
         // The fire's light that stays in the cooled cloud (the Mushroom Bomb's green glows on; antimatter's faintly).
-        public double GlowFloor { get { return Look==CloudLook.Mushroom?1.0:0.12; } }
+        public double GlowFloor { get { return Look==CloudLook.Mushroom?0.4:0.12; } }   // (1.3: 0.4 for the mushroom, its lingering fire glowing on in it)
         public void Colours(out Vec3 hot,out Vec3 warm,out Vec3 cool,out Vec3 smoke,out Vec3 halo)
         {
             if(Look==CloudLook.Mushroom)
@@ -170,6 +178,7 @@ namespace VFXReconfigured.Core
         public double ShockRadius, ShockStrength;          // the condensation dome
         public double ShockStretch;                        // 1.2.3: how much farther it reaches straight up (0..1.5: x(1+this))
         public double Squash;                              // 1.2.3: the cap's height squeezed by this (stalled under the tropopause)
+        public double Linger;                              // 1.3: the Mushroom Bomb's lingering fire (0..1)
         public double SurgeRadius, SurgeHeight, SurgeStrength;   // the dust ring along the ground
         public double BoundCentre, BoundRadius;            // a sphere round it all (centre on the axis)
     }

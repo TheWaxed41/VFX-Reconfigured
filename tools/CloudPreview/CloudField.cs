@@ -18,7 +18,8 @@ sealed class CloudField
 {
     // The shader's uniforms (BlastClouds.cs sets them from BlastCloudState).
     public float GlowFloor,CapH,CapR,Roll,StemR,StemTop,StemS,Ground,Heat,Glow,Halo,Smoke,ShellR,ShellT,ShellG,Age,Seed,HaloR;
-    public float ShockR,ShockS,SurgeR,SurgeH,SurgeS,Squash,Stretch,Alt,Hs;
+    public float ShockR,ShockS,SurgeR,SurgeH,SurgeS,Squash,Stretch,Alt,Hs,Linger;
+    public F3 BoltAt,BoltCol; public float BoltR=1;
     public F3 Hot,Warm,Cool,Albedo,HaloCol,Sun=new F3(0.5f,0.8f,0.3f).Norm,SunCol=new F3(1,0.96f,0.9f),Sky=new F3(0.45f,0.55f,0.7f);
     public static readonly F3 DustCol=new F3(0.62f,0.56f,0.48f);
     public bool Space;
@@ -31,7 +32,7 @@ sealed class CloudField
             ShellR=(float)s.ShellRadius,ShellT=(float)s.ShellThickness,ShellG=(float)s.ShellGlow,Age=(float)s.Age,Seed=plan.Seed,Space=plan.Space,
             HaloR=(float)(2.2*plan.Fireball),GlowFloor=(float)plan.GlowFloor,
             ShockR=(float)s.ShockRadius,ShockS=(float)s.ShockStrength,SurgeR=(float)s.SurgeRadius,SurgeH=(float)s.SurgeHeight,SurgeS=(float)s.SurgeStrength,
-            Squash=(float)s.Squash,Stretch=(float)s.ShockStretch,Alt=(float)plan.Altitude,Hs=(float)Math.Min(plan.ScaleHeight,1e7)};
+            Squash=(float)s.Squash,Stretch=(float)s.ShockStretch,Alt=(float)plan.Altitude,Hs=(float)Math.Min(plan.ScaleHeight,1e7),Linger=(float)s.Linger};
         plan.Colours(out Vec3 h,out Vec3 w,out Vec3 c,out Vec3 sm,out Vec3 ha);
         f.Hot=V(h);f.Warm=V(w);f.Cool=V(c);f.Albedo=V(sm);f.HaloCol=V(ha);
         return f;
@@ -41,9 +42,9 @@ sealed class CloudField
     static float SmoothStep(float a,float b,float x){float t=Sat((x-a)/(b-a));return t*t*(3-2*t);}
     static void Tex(F3 p,out float r,out float g,out float b,out float a)=>CloudNoise.Sample(Vol,CloudNoise.Size,p.x,p.y,p.z,out r,out g,out b,out a);
     // Density (0..1) at p (cloud frame, metres), the fire's temperature there (0..1) and how much of it is dust (0..1).
-    public float Density(F3 p,bool detail,out float heat,out float dust)
+    public float Density(F3 p,bool detail,out float heat,out float dust,out float flame)
     {
-        heat=0; dust=0;
+        heat=0; dust=0; flame=0;
         if(Space) return 0;
         float R=MathF.Max(CapR,0.5f);
         F3 q=p-new F3(0,CapH,0);
@@ -65,6 +66,20 @@ sealed class CloudField
             float stem=Sat((1-rxz/rs)*2.2f+(pw-0.5f)*2.4f)*StemS*SmoothStep(StemTop,StemTop-0.5f*R,p.y);
             d=MathF.Max(d,stem*0.9f);
         }
+        // (1.3) The Mushroom Bomb's lingering fire: in the stem's core and the cap's, in billowing tongues, pulsing in
+        // waves that run up the stem.
+        if(Linger>0.001f)
+        {
+            float pulse=0.65f+0.35f*MathF.Sin(Age*2.2f-p.y/R*4+Seed*3);
+            float capF=Sat((0.65f-dt)*2.2f+(pw-0.5f)*3f);
+            float stemF=0;
+            if(StemS>0.001f&&p.y<StemTop&&above>0)
+            {
+                float rs=StemR*(1+1.4f*MathF.Exp(-above/(0.3f*R)));
+                stemF=Sat((1-rxz/(0.7f*rs))*1.8f+(ng-0.5f)*2.5f)*StemS;
+            }
+            flame=Linger*pulse*MathF.Max(capF,stemF);
+        }
         d*=Smoke;
         // The dust thrown up and rolling out along the ground.
         if(SurgeS>0.001f&&above>-1&&above<1.8f*SurgeH)
@@ -72,7 +87,7 @@ sealed class CloudField
             float rp=MathF.Sqrt(p.x*p.x+p.z*p.z);
             float a=(rp-0.6f*SurgeR)/(0.45f*SurgeR), b=above/SurgeH;
             float surge=Sat((1-(a*a+b*b))*1.6f+(pw-0.5f)*3f)*SurgeS*0.55f;
-            if(surge>d) { dust=1; d=surge; }
+            if(surge>d) { dust=1; d=surge; flame=0; }
         }
         if(detail&&d>0.001f&&d<1)
         {
@@ -91,7 +106,7 @@ sealed class CloudField
             float x=(r-rs)/(0.06f*rs);
             float wet=MathF.Exp(-MathF.Max(Alt+p.y,0)/(2*Hs));
             float dome=Sat((1-x*x)*1.2f+(pw-0.5f)*2.5f)*ShockS*0.45f*wet;
-            if(dome>d) { dust=0; heat=0; d=dome; }
+            if(dome>d) { dust=0; heat=0; flame=0; d=dome; }
         }
         return d;
     }
@@ -125,17 +140,19 @@ sealed class CloudField
         {
             F3 p=o+d*(s0+(k+jitter)*ds);
             col=col+FreeLight(p)*(T*ds);
-            float dens=Density(p,true,out float heat,out float dust);
+            float dens=Density(p,true,out float heat,out float dust,out float flame);
             if(dens<=0.002f) continue;
             float ab=1-MathF.Exp(-sigma*dens*ds);
-            float l1=Density(p+Sun*a,false,out _,out _),l2=Density(p+Sun*(2.5f*a),false,out _,out _);
+            float l1=Density(p+Sun*a,false,out _,out _,out _),l2=Density(p+Sun*(2.5f*a),false,out _,out _,out _);
             float lit=MathF.Exp(-sigma*(l1*a+l2*1.5f*a)*1.1f);
             float up=Sat(0.5f+0.5f*(p.y-CapH)/R);
             F3 alb=F3.Lerp(Albedo,DustCol,dust);
             F3 scatter=alb*(SunCol*(lit*phase*1.15f)+Sky*(0.45f+0.35f*up));
             float core=Sat(1-dens*0.2f)*Sat(1.3f-(p-new F3(0,CapH,0)).Len/R);
             F3 fire=FireColour(heat)*(Glow*(GlowFloor*core+3.5f*heat*heat));
-            col=col+(scatter+fire)*(T*ab);
+            F3 lick=FireColour(0.4f+0.5f*flame)*(2.4f*flame*flame+0.3f*flame);
+            F3 bolt=BoltCol*(4*MathF.Exp(-F3.Dot(p-BoltAt,p-BoltAt)/(BoltR*BoltR)));   // (lightning lighting it from inside)
+            col=col+(scatter+fire+lick+bolt)*(T*ab);
             T*=1-ab;
         }
         alpha=1-T;

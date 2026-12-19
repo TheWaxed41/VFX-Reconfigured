@@ -68,6 +68,18 @@ class Program
         var high=kerbin(50,18000,0.08);
         Check(high.Pancake>0.9&&high.Top<high.FreeTop&&high.Thickness<0.6,"A burst above the tropopause barely climbs, spreads flat and leaves a thin cloud");
         Check(big.At(2).ShockStretch>0.1&&bigFree.At(2).ShockStretch<0.001,"The shock dome stretches up into the thinner air above");
+        var bomb=kerbin(2000,0,1); bomb.Look=CloudLook.Mushroom;
+        Check(bomb.LingerFire(60)>0.9&&bomb.LingerFire(1)<0.1&&bomb.LingerFire(bomb.Life*0.95)<0.01&&kerbin(2000,0,1).LingerFire(60)==0,"The Mushroom Bomb's fire lingers in its cloud for minutes, then dies down; antimatter has none");
+        var deck=CanopyPlan.ForCloud(bomb,600000,21600); deck.StartUT=1000;
+        Check(deck.MaxRadius==100000&&deck.Life==3*21600&&deck.Mid>12000&&deck.Mid<25000,"The lingering deck spreads to 100 km, high up, and lasts three days");
+        var d1=deck.At(1000+deck.Delay+30); var d2=deck.At(1000+deck.Delay+3600); var d3=deck.At(1000+deck.Life-60);
+        Check(!deck.At(1000+1).Visible&&d1.Visible&&d1.Radius<0.2*deck.MaxRadius&&d2.Radius>0.9*deck.MaxRadius&&d2.Opacity>0.99,"It spreads out of the cap, covering 100 km within an hour");
+        Check(d3.Opacity<0.05&&deck.Expired(1000+deck.Life)&&!deck.At(1000+deck.Life).Visible,"It thins out over its last day and is gone after three");
+        Check(CanopyPlan.Through(1,1,1)<0.01&&CanopyPlan.Through(1,1,0.2)<CanopyPlan.Through(1,1,1)&&CanopyPlan.Through(0,1,1)==1,"Under it, little sunlight gets through, less with the sun low; none is stopped outside it");
+        Check(CanopyPlan.ForCloud(bomb,60000,21600).MaxRadius<=0.35*60000+1e-6||CanopyPlan.ForCloud(bomb,60000,21600).MaxRadius==2*bomb.CapFinal,"On a small world it spreads over at most a third of its radius");
+        CanopyStore.All.Clear(); for(int i=0;i<CanopyStore.Max+2;i++) CanopyStore.Add(new CanopyPlan{Life=10,StartUT=i});
+        CanopyStore.Prune(13); Check(CanopyStore.All.Count==CanopyStore.Max-2&&CanopyStore.All.TrueForAll(c=>c.StartUT>3),"Only the newest decks are kept, and expired ones are dropped");
+        CanopyStore.All.Clear();
         Check(new BlastCloudPlan{Look=CloudLook.Mushroom}.GlowFloor>new BlastCloudPlan{Look=CloudLook.Antimatter}.GlowFloor,"The Mushroom Bomb's green glows on in its cloud; antimatter's only faintly");
     }
     static void Main()

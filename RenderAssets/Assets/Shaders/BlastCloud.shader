@@ -33,7 +33,9 @@ Shader "VFXReconfigured/BlastCloud"
         _BcSunCol ("Sun colour", Color) = (1,0.96,0.9,1)
         _BcSky ("Sky light", Color) = (0.45,0.55,0.7,1)
         _BcShock ("Shock radius, strength, surge radius, surge height", Vector) = (0,0,0,1)
-        _BcFlash ("Wash, glare, surge strength, -", Vector) = (0,0,0,0)
+        _BcFlash ("Wash, glare, surge strength, lingering fire", Vector) = (0,0,0,0)
+        _BcBolt ("Lightning in it: where (cloud frame), radius", Vector) = (0,0,0,1)
+        _BcBoltCol ("Lightning's colour x brightness", Color) = (0,0,0,0)
         _BcOrigin ("The burst (world), near camera", Vector) = (0,0,0,0)
         _BcAtmos ("Cap squash, shock stretch, burst altitude, scale height", Vector) = (1,0,0,1000000)
         _BcNoise ("Noise volume", 3D) = "" {}
@@ -54,7 +56,7 @@ Shader "VFXReconfigured/BlastCloud"
             UNITY_DECLARE_DEPTH_TEXTURE(_CameraDepthTexture);
             float4x4 _BcFrame;
             float4 _BcShape0, _BcShape1, _BcHeat, _BcShell, _BcTime, _BcBound, _BcClip;
-            float4 _BcHot, _BcWarm, _BcCool, _BcAlbedo, _BcHaloCol, _BcSun, _BcSunCol, _BcSky, _BcShock, _BcFlash, _BcOrigin, _BcAtmos;
+            float4 _BcHot, _BcWarm, _BcCool, _BcAlbedo, _BcHaloCol, _BcSun, _BcSunCol, _BcSky, _BcShock, _BcFlash, _BcOrigin, _BcAtmos, _BcBolt, _BcBoltCol;
             sampler3D _BcNoise;
             static const float3 DustCol=float3(0.62,0.56,0.48);
             struct v2f { float4 pos:SV_POSITION; float3 view:TEXCOORD0; float4 screen:TEXCOORD1; };
@@ -69,9 +71,9 @@ Shader "VFXReconfigured/BlastCloud"
                 return o;
             }
             // Density (0..1) at p (cloud frame, metres), the fire's temperature there (0..1) and how much of it is dust (0..1).
-            float Density(float3 p,bool detail,out float heat,out float dust)
+            float Density(float3 p,bool detail,out float heat,out float dust,out float flame)
             {
-                heat=0; dust=0;
+                heat=0; dust=0; flame=0;
                 if(_BcShell.w>0.5) return 0;
                 float R=max(_BcShape0.y,0.5), capH=_BcShape0.x, roll=_BcShape0.z, ground=_BcShape0.w;
                 float3 q=p-float3(0,capH,0);
@@ -95,6 +97,21 @@ Shader "VFXReconfigured/BlastCloud"
                     float stem=saturate((1-rxz/rs)*2.2+(pw-0.5)*2.4)*stemS*smoothstep(stemTop,stemTop-0.5*R,p.y);
                     d=max(d,stem*0.9);
                 }
+                // (1.3) The Mushroom Bomb's lingering fire: in the stem's core and the cap's, in billowing tongues, pulsing in
+                // waves that run up the stem.
+                float linger=_BcFlash.w;
+                if(linger>0.001)
+                {
+                    float pulse=0.65+0.35*sin(age*2.2-p.y/R*4+seed*3);
+                    float capF=saturate((0.65-dt)*2.2+(pw-0.5)*3);
+                    float stemF=0;
+                    if(stemS>0.001&&p.y<stemTop&&above>0)
+                    {
+                        float rs=stemR*(1+1.4*exp(-above/(0.3*R)));
+                        stemF=saturate((1-rxz/(0.7*rs))*1.8+(n0.g-0.5)*2.5)*stemS;
+                    }
+                    flame=linger*pulse*max(capF,stemF);
+                }
                 d*=_BcShape1.w;
                 // The dust thrown up and rolling out along the ground.
                 float surgeR=_BcShock.z, surgeH=max(_BcShock.w,0.1), surgeS=_BcFlash.z;
@@ -103,7 +120,7 @@ Shader "VFXReconfigured/BlastCloud"
                     float rp=length(p.xz);
                     float a=(rp-0.6*surgeR)/(0.45*surgeR), b=above/surgeH;
                     float surge=saturate((1-(a*a+b*b))*1.6+(pw-0.5)*3)*surgeS*0.55;
-                    if(surge>d) { dust=1; d=surge; }
+                    if(surge>d) { dust=1; d=surge; flame=0; }
                 }
                 if(detail&&d>0.001&&d<1)
                 {
@@ -123,7 +140,7 @@ Shader "VFXReconfigured/BlastCloud"
                     float x=(r-rs)/(0.06*rs);
                     float wet=exp(-max(_BcAtmos.z+p.y,0)/(2*_BcAtmos.w));
                     float dome=saturate((1-x*x)*1.2+(pw-0.5)*2.5)*shockS*0.45*wet;
-                    if(dome>d) { dust=0; heat=0; d=dome; }
+                    if(dome>d) { dust=0; heat=0; flame=0; d=dome; }
                 }
                 return d;
             }
@@ -204,19 +221,22 @@ Shader "VFXReconfigured/BlastCloud"
                     if(T<0.01) break;
                     float3 p=o+d*(s0+(k+jit)*ds);
                     col+=FreeLight(p)*(T*ds);
-                    float heat, dust;
-                    float dens=Density(p,true,heat,dust);
+                    float heat, dust, flame;
+                    float dens=Density(p,true,heat,dust,flame);
                     if(dens<=0.002) continue;
                     float ab=1-exp(-sigma*dens*ds);
-                    float h1,h2,u1,u2;
-                    float l1=Density(p+L*a,false,h1,u1), l2=Density(p+L*(2.5*a),false,h2,u2);
+                    float h1,h2,u1,u2,f1,f2;
+                    float l1=Density(p+L*a,false,h1,u1,f1), l2=Density(p+L*(2.5*a),false,h2,u2,f2);
                     float lit=exp(-sigma*(l1*a+l2*1.5*a)*1.1);
                     float up=saturate(0.5+0.5*(p.y-_BcShape0.x)/R);
                     float3 alb=lerp(_BcAlbedo.rgb,DustCol,dust);
                     float3 scatter=alb*(_BcSunCol.rgb*(lit*phase*1.15*_BcSun.w)+_BcSky.rgb*(0.45+0.35*up));
                     float core=saturate(1-dens*0.2)*saturate(1.3-length(p-float3(0,_BcShape0.x,0))/R);
                     float3 fire=FireColour(heat)*(_BcHeat.y*(_BcHeat.w*core+3.5*heat*heat));
-                    col+=(scatter+fire)*(T*ab);
+                    float3 lick=FireColour(0.4+0.5*flame)*(2.4*flame*flame+0.3*flame);
+                    float3 tb=p-_BcBolt.xyz;
+                    float3 bolt=_BcBoltCol.rgb*(4*exp(-dot(tb,tb)/(_BcBolt.w*_BcBolt.w)));   // (lightning lighting it from inside)
+                    col+=(scatter+fire+lick+bolt)*(T*ab);
                     T*=1-ab;
                 }
                 return float4(max(col,0)+flash,1-T);

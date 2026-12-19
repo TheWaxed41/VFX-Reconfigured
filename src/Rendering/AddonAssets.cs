@@ -12,8 +12,10 @@ namespace VFXReconfigured.Rendering
     internal sealed class AddonAssets : IDisposable
     {
         internal Material ExoticGlow, Lens, TintSphere, BlastCloud;   // (1.2: BlastCloud, the antimatter and mushroom explosions)
+        internal Material BlastCanopy, Bolt;   // (1.3: the Mushroom Bomb's lingering deck; lightning bolts, additive)
         internal readonly Material Glow, Cloud;     // the sparks' additive and alpha-blended sprites
-        Shader ownedGlow, ownedLens, ownedTint, ownedCloud, particle;
+        Shader ownedGlow, ownedLens, ownedTint, ownedCloud, ownedCanopy, particle;
+        Texture2D boltTexture;
         readonly Texture2D glowTexture, cloudTexture;
         internal string Status="no bundle";
         internal const string BundleFile="vfxr-windows.unity3d";
@@ -46,6 +48,12 @@ namespace VFXReconfigured.Rendering
                 Cloud.SetFloat("_SrcBlend",(float)BlendMode.SrcAlpha); Cloud.SetFloat("_DstBlend",(float)BlendMode.OneMinusSrcAlpha);
                 Glow.renderQueue=3001; Cloud.renderQueue=3000;
             }
+            // (1.3) Lightning: the sparks' additive material with a soft line across it.
+            boltTexture=new Texture2D(4,32,TextureFormat.RGBA32,false) { name="VFXR lightning", wrapMode=TextureWrapMode.Clamp };
+            var line=new Color[4*32];
+            for(int y=0;y<32;y++) { float v=(y+0.5f)/32*2-1, a=Mathf.Exp(-v*v*14)+0.25f*Mathf.Exp(-v*v*3); a=Mathf.Clamp01(a); for(int x=0;x<4;x++) line[y*4+x]=new Color(1,1,1,a); }
+            boltTexture.SetPixels(line); boltTexture.Apply(false,true);
+            Bolt=new Material(Glow) { mainTexture=boltTexture, name="VFXR lightning" }; Bolt.renderQueue=3002;
             Debug.Log("[VFXR] Assets: "+Status+"; sparks drawn with "+additive.name+" / "+alpha.name);
             if(BlastCloud==null) Debug.LogWarning("[VFXR] No usable BlastCloud shader in the bundle ("+Status+"): antimatter and mushroom explosions fall back on VEFX's, recoloured. Rebuild the shader bundle (tools/make.py without --no-shaders).");
         }
@@ -65,9 +73,10 @@ namespace VFXReconfigured.Rendering
                 ownedLens=Supported(bundle,"GravLens"); if(ownedLens!=null) Lens=new Material(ownedLens);
                 ownedTint=Supported(bundle,"TintSphere"); if(ownedTint!=null) TintSphere=new Material(ownedTint);
                 ownedCloud=Supported(bundle,"BlastCloud"); if(ownedCloud!=null) BlastCloud=new Material(ownedCloud);
+                ownedCanopy=Supported(bundle,"BlastCanopy"); if(ownedCanopy!=null) BlastCanopy=new Material(ownedCanopy);
                 particle=Supported(bundle,"Particle");
                 Status="bundle loaded (glow "+(ExoticGlow!=null)+", lens "+(Lens!=null)+", tint "+(TintSphere!=null)+
-                    (TintSphere!=null?" with "+TintSphere.passCount+" passes":"")+", particles "+(particle!=null)+", blast cloud "+(BlastCloud!=null)+")";
+                    (TintSphere!=null?" with "+TintSphere.passCount+" passes":"")+", particles "+(particle!=null)+", blast cloud "+(BlastCloud!=null)+", lingering cloud "+(BlastCanopy!=null)+")";
             }
             catch(Exception ex) { Status="bundle failed: "+ex.GetType().Name+": "+ex.Message; }
             finally { if(bundle!=null) bundle.Unload(false); }
@@ -113,9 +122,9 @@ namespace VFXReconfigured.Rendering
         }
         public void Dispose()
         {
-            foreach(UnityEngine.Object o in new UnityEngine.Object[]{ExoticGlow,Lens,TintSphere,BlastCloud,Glow,Cloud,glowTexture,cloudTexture,ownedGlow,ownedLens,ownedTint,ownedCloud,particle})
+            foreach(UnityEngine.Object o in new UnityEngine.Object[]{ExoticGlow,Lens,TintSphere,BlastCloud,BlastCanopy,Bolt,boltTexture,Glow,Cloud,glowTexture,cloudTexture,ownedGlow,ownedLens,ownedTint,ownedCloud,ownedCanopy,particle})
                 if(o!=null) UnityEngine.Object.Destroy(o);
-            ExoticGlow=null; Lens=null; TintSphere=null; BlastCloud=null;
+            ExoticGlow=null; Lens=null; TintSphere=null; BlastCloud=null; BlastCanopy=null; Bolt=null;
         }
     }
 }

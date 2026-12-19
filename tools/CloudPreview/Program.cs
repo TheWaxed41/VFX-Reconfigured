@@ -10,10 +10,12 @@ static class Program
     {
         string dir=args.Length>0?args[0]:"cloud-preview";
         Directory.CreateDirectory(dir);
+        if(Environment.GetEnvironmentVariable("CANOPY")=="1") { Canopy(dir); return; }
         var cases=new (string name,CloudLook look,double kt,double air,double height,double alt)[]
         {
             // (Kerbin-like air: scale height 5.6 km, tropopause 12 km, top 70 km; alt = the burst's altitude)
             ("kerbin-500Mt-ground",CloudLook.Antimatter,500000,1,5,0),
+            ("kerbin-mushroombomb-2Mt",CloudLook.Mushroom,2000,1,5,0),
             ("kerbin-5Mt-ground",CloudLook.Antimatter,5000,1,5,0),
             ("kerbin-50kt-at-18km",CloudLook.Antimatter,50,0.08,18000,18000),
             ("kerbin-5kt-ground",CloudLook.Antimatter,5,1,5,0),
@@ -40,6 +42,8 @@ static class Program
             {
                 var s=plan.At(times[f]);
                 var field=CloudField.From(plan,s);
+                if(Environment.GetEnvironmentVariable("BOLT")=="1"&&f==times.Length-1)
+                { field.BoltAt=new F3((float)(0.3*s.CapRadius),(float)(s.CapHeight-0.2*s.CapRadius),0); field.BoltR=(float)(0.35*s.CapRadius); field.BoltCol=new F3(0.75f,0.85f,1f)*2.5f; }
                 bool each=Environment.GetEnvironmentVariable("FRAME_EACH")=="1";
                 Render(field,s,W,H,each?Math.Max(Math.Max(s.CapHeight,s.CapRadius)*0.75,plan.Fireball*1.2):frameR,each?(plan.Space?0:0.5*(s.CapHeight-Math.Min(s.Ground,s.CapHeight))):frameY,(x,y,r,g,b)=>{int i=((y*times.Length*W)+f*W+x)*3;sheet[i]=r;sheet[i+1]=g;sheet[i+2]=b;});
             }
@@ -80,6 +84,38 @@ static class Program
                 put(x,y,B(col.x),B(col.y),B(col.z));
             }
         });
+    }
+    // The Mushroom Bomb's deck on Kerbin (radius 85 km here, 15 km up, 4 km thick): from the ground under it, from 2 km up
+    // 120 km off its edge, and from 150 km above.
+    static void Canopy(string dir)
+    {
+        var f=new CanopyField{Mid=15000,Half=2000,R=85000,BoltAt=new F3(8000,14500,3000),BoltR=2400,BoltCol=new F3(0.6f,1,0.65f)*2.2f};
+        var views=new (string name,F3 eye,F3 look,float fov)[]
+        {
+            ("below",new F3(20000,2,0),new F3(-0.2f,0.35f,0.1f),45),
+            ("edge",new F3(205000,2000,0),new F3(-1,0.06f,0),35),
+            ("above",new F3(0,150000,-150000),new F3(0,-0.75f,1),40),
+        };
+        int W=int.Parse(Environment.GetEnvironmentVariable("SIZE")??"320"),H=W*3/4;
+        var sheet=new byte[views.Length*W*H*3];
+        for(int vi=0;vi<views.Length;vi++)
+        {
+            var v=views[vi]; F3 fw=v.look.Norm, rt=new F3(fw.z,0,-fw.x).Norm, up=new F3(rt.y*fw.z-rt.z*fw.y,rt.z*fw.x-rt.x*fw.z,rt.x*fw.y-rt.y*fw.x);
+            float tan=MathF.Tan(v.fov*0.5f*MathF.PI/180);
+            Parallel.For(0,H,y=>{ for(int x=0;x<W;x++)
+            {
+                float sx=(x+0.5f-W/2f)/(H/2f)*tan, sy=(y+0.5f-H/2f)/(H/2f)*tan;
+                F3 d=(fw+rt*sx+up*sy).Norm;
+                // the ground: the planet's sphere
+                F3 oc=v.eye-new F3(0,-f.Rb,0); float b=F3.Dot(oc,d), c=F3.Dot(oc,oc)-f.Rb*f.Rb, disc=b*b-c;
+                float scene=1e9f; F3 bg=F3.Lerp(new F3(0.62f,0.72f,0.85f),new F3(0.25f,0.42f,0.7f),Math.Clamp(F3.Dot(d,(v.eye-new F3(0,-f.Rb,0)).Norm)*3,0,1));
+                if(disc>0){float t0=-b-MathF.Sqrt(disc); if(t0>0){scene=t0; F3 g=v.eye+d*t0; float lit=Math.Clamp(F3.Dot(f.Sun,(g-new F3(0,-f.Rb,0)).Norm),0,1); bg=new F3(0.3f,0.36f,0.22f)*(0.35f+0.65f*lit)*f.Under(g)+ (new F3(0.5f,0.6f,0.75f)*(1-MathF.Exp(-t0/120000f)))*0.5f;}}
+                float jit=Frac(MathF.Sin(x*12.9898f+y*78.233f)*43758.5453f);
+                f.March(v.eye,d,scene,jit,out F3 cc,out float a);
+                F3 col=bg*(1-a)+cc; int i=((y*views.Length*W)+vi*W+x)*3; sheet[i]=B(col.x); sheet[i+1]=B(col.y); sheet[i+2]=B(col.z);
+            }});
+        }
+        Png(Path.Combine(dir,"canopy.png"),views.Length*W,H,sheet);
     }
     static float Frac(float v)=>v-MathF.Floor(v);
     static byte B(float v)=>(byte)Math.Clamp((int)(255*MathF.Pow(Math.Clamp(v,0,1),1/1.0f)),0,255);

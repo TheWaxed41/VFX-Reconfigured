@@ -48,7 +48,7 @@ public static class BuildVolumes
 
     // VFX Reconfigured 1.0: its own shaders (the exotic glow, the gravitational lens, the tinting spheres, the sparks'
     // particles) in Assets/vfxr-<platform>.unity3d. VEFX's own shaders are its own bundle's.
-    static readonly string[] Shaders={"ExoticGlow","GravLens","TintSphere","Particle","BlastCloud"};
+    static readonly string[] Shaders={"ExoticGlow","GravLens","TintSphere","Particle","BlastCloud","BlastCanopy"};
     public static void Build()
     {
         try
