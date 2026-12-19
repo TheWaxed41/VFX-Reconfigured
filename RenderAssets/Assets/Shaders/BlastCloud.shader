@@ -179,18 +179,15 @@ Shader "VFXReconfigured/BlastCloud"
                 float n=tex3Dlod(_BcNoise,float4(q.x/30000+seed,q.z/30000,0.37+0.1*seed,0)).r;
                 return smoothstep(0,0.25*R,R-(along+(big-0.5)*0.8*R+(n-0.5)*0.3*R));
             }
-            // (1.3.4.1) How thick the deck and its fog are at q (deck frame), per metre: the deck a slab of its mean density
-            // between its underside and top, the fog under it as BlastCanopy's (thick at the ground, a haze aloft), both
-            // only where the deck lies overhead.
+            // (1.3.5) How thick the deck is at q (deck frame), per metre: a slab of its mean density between its underside
+            // and top, where the deck lies overhead. (1.3.6: not its fog, which doesn't dim the cloud.)
             float DeckSigma(float3 q,float deckSigma,float base,float top)
             {
                 float alt=length(q+float3(0,_BcDeck0.x,0))-_BcDeck0.x;
                 if(alt>top) return 0;
                 float cov=DeckCover(q)*_BcDeck1.x;
                 if(cov<=0.001) return 0;
-                if(alt>base) return deckSigma*cov;
-                float h=max(alt,0);
-                return _BcDeck1.w*(_BcDeck2.y+(1-_BcDeck2.y)*exp(-h/_BcDeck2.x))*cov;
+                return alt>base?deckSigma*cov:0;   // (1.3.6: the deck only; the fog under it leaves the cloud alone)
             }
             float3 FireColour(float t)
             {

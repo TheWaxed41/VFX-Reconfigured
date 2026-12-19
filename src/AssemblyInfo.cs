@@ -6,12 +6,12 @@ using System.Reflection;
 [assembly: AssemblyProduct("VFX Reconfigured")]
 [assembly: AssemblyCompany("VFX Reconfigured contributors; an addon to VEFX and VGFX by Warnix")]
 [assembly: AssemblyCopyright("MIT")]
-[assembly: AssemblyVersion("1.3.5.0")]
-[assembly: AssemblyFileVersion("1.3.5.0")]
-[assembly: AssemblyInformationalVersion("1.3.5")]
+[assembly: AssemblyVersion("1.3.6.0")]
+[assembly: AssemblyFileVersion("1.3.6.0")]
+[assembly: AssemblyInformationalVersion("1.3.6")]
 [assembly: KSPAssembly("VolumetricFXReconfigured", 1, 3)]
 
 namespace VFXReconfigured
 {
-    internal static class ModVersion { internal const string Text = "1.3.5"; }
+    internal static class ModVersion { internal const string Text = "1.3.6"; }
 }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.6
+- **The Mushroom Bomb's cloud is no longer dimmed by the fog under the lingering cloud,** only by the lingering cloud
+  itself where it lies in front. Under the deck the fog made it look too transparent.
+
 ## 1.3.5
 - **Fixed:** the Mushroom Bomb's cloud was nearly invisible everywhere in 1.3.4. Seeing it through the lingering cloud
   and its fog counted the whole line of sight as if it ran under the deck: the deck's coverage was taken at the mushroom
