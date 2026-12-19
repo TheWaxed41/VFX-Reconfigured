@@ -32,9 +32,10 @@ namespace VFXReconfigured.Rendering
             SunColId=Shader.PropertyToID("_CnSunCol"), SkyId=Shader.PropertyToID("_CnSky"), TintId=Shader.PropertyToID("_CnTint"),
             AlbedoId=Shader.PropertyToID("_CnAlbedo"), BoltsId=Shader.PropertyToID("_CnBolts"), BoltColsId=Shader.PropertyToID("_CnBoltCols"),
             NoiseId=Shader.PropertyToID("_BcNoise"), FogId=Shader.PropertyToID("_CnFog");
-        // (under it, then the ground fog, then the deck: the shader's passes 0, 2, 1)
-        static readonly int[] Passes={0,2,1};
-        const float FogHeight=250, FogDensity=0.0003f;    // (1.3.2) thinning by e every 250 m up; about half fogged 2.3 km off along the ground
+        // (under it, then the fog, then the deck: the shader's passes 0, 2, 1; from under a deck the fog is in front of it: 0, 1, 2)
+        static readonly int[] Above={0,2,1}, Below={0,1,2};
+        // (1.3.3) the fog from the deck down: per metre at the ground, thinning by e every 300 m up to 30% of that, on up to the deck
+        const float FogHeight=300, FogDensity=0.0005f, FogAloft=0.3f;
 
         internal static bool Any { get { return Available&&shown.Count>0; } }
 
@@ -150,13 +151,15 @@ namespace VFXReconfigured.Rendering
         {
             if(!Any) return;
             Vector3 eye=cam.transform.position;
-            foreach(int pass in Passes)
+            bool below=false;
+            foreach(Live l in shown) if(l.Body.GetAltitude(eye)<l.Plan.Mid) { below=true; break; }
+            foreach(int pass in below?Below:Above)
                 foreach(Live l in shown)
                 {
                     CanopyPlan p=l.Plan; CanopyState s=l.State; CelestialBody body=l.Body;
                     double Rb=body.Radius, R=s.Radius, half=0.5*p.Thickness;
                     double sag=R*R/(2*Rb);
-                    float boundY=(float)(p.Mid-0.5*sag), boundR=(float)(Math.Sqrt(R*R+Math.Pow(0.5*sag+1.5*half,2))*1.05+1000);
+                    float boundY=(float)(p.Mid-0.5*sag), boundR=(float)(Math.Sqrt(R*R+Math.Pow(0.5*sag+1.5*half,2))*1.05+4000);   // (and its billows)
                     float dist=Vector3.Distance(eye,l.At+l.Up*boundY);
                     // (from far off, only the deck: the darkening under it is the near view's)
                     if(dist-boundR>clip.y||dist+boundR<clip.x) continue;
@@ -191,7 +194,7 @@ namespace VFXReconfigured.Rendering
                     block.SetColor(TintId,Tint); block.SetColor(AlbedoId,Albedo);
                     block.SetVectorArray(BoltsId,boltPos); block.SetVectorArray(BoltColsId,boltCol);
                     block.SetTexture(NoiseId,noise);
-                    block.SetVector(FogId,new Vector4(FogHeight,FogDensity,0,0));
+                    block.SetVector(FogId,new Vector4(FogHeight,FogDensity,FogAloft,0));
                     buffer.DrawMesh(quad,Matrix4x4.identity,Material,0,pass,block);
                 }
         }

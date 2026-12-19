@@ -15,7 +15,8 @@ sealed class CanopyField
     static float TexA(F3 p){CloudNoise.Sample(Vol,CloudNoise.Size,p.x,p.y,p.z,out _,out _,out float b,out _);return b;}
     public float Alt(F3 p)=>(p-Centre).Len-Rb;
     float Along(F3 p){F3 u=(p-Centre).Norm;return MathF.Acos(Math.Clamp(u.y,-1,1))*Rb;}
-    public float Cover(F3 p){float n=Tex(new F3(p.x/30000+Seed,p.z/30000,0.37f+0.1f*Seed)).x;return 1-SmoothStep(0.75f*R,R,Along(p)+(n-0.5f)*0.35f*R);}
+    float Edge(F3 p){float n=Tex(new F3(p.x/30000+Seed,p.z/30000,0.37f+0.1f*Seed)).x;return R-(Along(p)+(n-0.5f)*0.35f*R);}
+    public float Cover(F3 p)=>SmoothStep(0,0.25f*R,Edge(p));
     F3 BoltLight(F3 p,float spread){F3 b=p-BoltAt;float r=BoltR*spread;return BoltCol*MathF.Exp(-F3.Dot(b,b)/(r*r));}
     // pass 0
     public F3 Under(F3 p)
@@ -28,34 +29,45 @@ sealed class CanopyField
         F3 a=F3.Lerp(Tint,new F3(1,1,1),through), m=F3.Lerp(F3.Lerp(new F3(1,1,1),Tint,0.3f),new F3(1,1,1),overhead);
         return a*m+BoltLight(p,3)*(0.6f*(1-overhead));
     }
-    // pass 2: the ground fog at p seen from o: its colour (premultiplied) and amount.
-    public float FogH=250, FogK=float.Parse(Environment.GetEnvironmentVariable("FOGK")??"0.0003");
-    public F3 Fog(F3 o,F3 p,float scene,out float fog)
+    // pass 2: the fog under it, from its underside to the ground: its colour (premultiplied) and amount.
+    public float FogH=300, FogK=float.Parse(Environment.GetEnvironmentVariable("FOGK")??"0.0005"), FogAloft=0.3f;
+    public F3 Fog(F3 o,F3 d,float scene,float jit,out float fog)
     {
-        fog=0; float cover=Cover(p)*Opacity; if(cover<=0.001f) return new F3(0,0,0);
-        float rise=MathF.Max(Alt(o)-Alt(p),0), along=rise>1?FogH/rise*(1-MathF.Exp(-rise/FogH)):1;
-        fog=(1-MathF.Exp(-FogK*scene*along))*cover*0.85f;
-        F3 oc=p-Centre; float Rm=Rb+Mid, b=F3.Dot(oc,Sun), c=F3.Dot(oc,oc)-Rm*Rm, disc=b*b-c, through=1;
-        if(disc>0){float t=c<0?-b+MathF.Sqrt(disc):0;F3 q=p+Sun*t;through=MathF.Exp(-Depth*Cover(q)*Opacity*MathF.Min(1/MathF.Max(F3.Dot(Sun,(q-Centre).Norm),0.12f),4));}
-        F3 col=F3.Lerp(new F3(0.44f,0.49f,0.44f),new F3(0.78f,0.8f,0.78f)*SunCol,through)+BoltLight(p,3)*0.3f;
-        return col*fog;
+        fog=0; float bse=MathF.Max(Mid-0.8f*Half,200);
+        if(!Sphere(o,d,Centre,Rb+bse,out float t0,out float t1)) return new F3(0,0,0);
+        float s0=MathF.Max(t0,0), s1=MathF.Min(MathF.Min(t1,scene),300000); if(s1<=s0) return new F3(0,0,0);
+        const int N=24; float ds=(s1-s0)/N, T=1; F3 col=new F3(0,0,0);
+        for(int k=0;k<N;k++)
+        {
+            F3 p=o+d*(s0+(k+jit)*ds); float cov=Cover(p)*Opacity; if(cov<=0.001f) continue;
+            float h=MathF.Max(Alt(p),0);
+            float sigma=FogK*(FogAloft+(1-FogAloft)*MathF.Exp(-h/FogH))*Sat((bse+200-h)/500)*cov;
+            float ab=1-MathF.Exp(-sigma*ds);
+            float up=F3.Dot(Sun,(p-Centre).Norm), through=MathF.Exp(-Depth*cov*MathF.Min(1/MathF.Max(up,0.12f),4));
+            F3 c=F3.Lerp(new F3(0.44f,0.49f,0.44f),new F3(0.78f,0.8f,0.78f)*SunCol,through)+BoltLight(p,3)*0.3f;
+            col=col+c*(T*ab); T*=1-ab;
+        }
+        fog=(1-T)*0.92f; return col*0.92f;
     }
     float Density(F3 p,float alt,out float top,out float bot)
     {
         F3 np=p*(1/7000f)+new F3(Seed,0.37f*Seed,0.71f*Seed)+new F3(Age*0.00003f,0,0);
         F3 n=Tex(np);
-        top=Mid+Half*(0.8f+0.7f*(n.x-0.5f)); bot=Mid-Half*(0.8f+1.0f*(n.y-0.5f));
-        float v=Sat(MathF.Min(top-alt,alt-bot)/(0.3f*Half)); if(v<=0) return 0;
-        float cov=Cover(p); if(cov<=0) return 0;
+        float bw=Math.Clamp(0.25f*R,1500,6000), bil=Tex(p*(1/2600f)+new F3(0.53f,0.29f,0.11f)*Seed).y;
+        float shape=MathF.Sqrt(Sat((Edge(p)+(bil-0.5f)*0.8f*bw)/bw));
+        top=Mid+Half*shape*(0.8f+0.7f*(n.x-0.5f)); bot=Mid-Half*shape*(0.8f+1.0f*(n.y-0.5f));
+        if(shape<=0) return 0;
+        float v=Sat(MathF.Min(top-alt,alt-bot)/(0.3f*Half*MathF.Max(shape,0.3f))); if(v<=0) return 0;
+        float cov=Cover(p);
         float nb=TexA(np*4.3f+new F3(0.31f,0.17f,0.53f));
-        return v*cov*Sat(0.55f+0.9f*nb)*Opacity;
+        return v*(0.45f+0.55f*cov)*Sat(0.55f+0.9f*nb)*Opacity;
     }
     static bool Sphere(F3 o,F3 d,F3 c,float r,out float t0,out float t1){F3 oc=o-c;float b=F3.Dot(oc,d),q=F3.Dot(oc,oc)-r*r,disc=b*b-q;t0=t1=0;if(disc<=0)return false;float s=MathF.Sqrt(disc);t0=-b-s;t1=-b+s;return true;}
     // pass 1
     public void March(F3 o,F3 d,float scene,float jit,out F3 col,out float alpha)
     {
         col=new F3(0,0,0); alpha=0;
-        double sag=(double)R*R/(2*Rb); float by=(float)(Mid-0.5*sag), br=(float)(Math.Sqrt((double)R*R+Math.Pow(0.5*sag+1.5*Half,2))*1.05+1000);
+        double sag=(double)R*R/(2*Rb); float by=(float)(Mid-0.5*sag), br=(float)(Math.Sqrt((double)R*R+Math.Pow(0.5*sag+1.5*Half,2))*1.05+4000);
         if(!Sphere(o,d,new F3(0,by,0),br,out float b0,out float b1)) return;
         if(!Sphere(o,d,Centre,Rb+Mid+1.5f*Half,out float a0,out float a1)) return;
         float s0=MathF.Max(MathF.Max(b0,a0),0), s1=MathF.Min(b1,a1);

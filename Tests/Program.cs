@@ -83,6 +83,9 @@ class Program
         Check(cs.Squash<ac.Squash&&cs.Roll<ac.Roll&&cs.StemRadius/cs.CapRadius>1.4*ac.StemRadius/ac.CapRadius,"Its cap is rounder than antimatter's, on a thicker stem");
         var low=CanopyPlan.ForCloud(capped,600000,21600,3920,2800);
         Check(low.Mid==3920&&low.Thickness==2800,"Its lingering deck lies in the weather's cloud deck");
+        low.StartUT=0; var capAt=capped.At(low.Delay); var young=low.At(low.Delay+1); var older=low.At(low.Delay+400);
+        Check(young.Visible&&young.Radius<capAt.CapRadius&&low.Delay<=capped.RiseSeconds+0.01,"It forms inside the cap as the cap stalls");
+        Check((older.Radius-young.Radius)/(low.MaxRadius-young.Radius)>0.6&&low.At(low.Delay+40).Opacity>0.99,"It spreads out most of the way within about seven minutes, thickening within a minute");
         var syn=ThunderSynth.Generate(5,true,22050); var synFar=ThunderSynth.Generate(5,false,22050);
         float crack=0,tail=0; for(int i=0;i<2205;i++) crack=Math.Max(crack,Math.Abs(syn[i])); for(int i=syn.Length-2205;i<syn.Length;i++) tail=Math.Max(tail,Math.Abs(syn[i]));
         Check(syn.Length>5*22050&&synFar.Length>6*22050&&crack>0.3f&&tail<0.05f&&Array.TrueForAll(syn,v=>!float.IsNaN(v)&&Math.Abs(v)<=0.91f),"Thunder: a loud crack up close, rumbling away to silence over several seconds");

@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.3.3
+- **The Mushroom Bomb's lingering cloud:**
+  - **Lower:** its underside is at the bottom of the weather's cloud layer, where 1.3.1 put its middle at the layer's
+    middle. It's also thinner, at half the layer's depth (1.2–3.5 km). The cap stops at the new, lower height.
+  - **Rounded edges:** its edge thins out over the last few kilometres into a rounded side, with billows bulging out
+    of it. Before, the edge was a sheer wall.
+  - **Starts inside the cap:** it forms there as the cap stalls, at about half the cap's size, after the rise time
+    rather than one and a half times it. It thickens within 40 s.
+  - **Spreads three times faster:** most of the way out in about 7 minutes, nearly all of it in about 20. Clouds
+    already in a save keep their old pace.
+- **The fog under it** now fills the space from the cloud's underside down to the ground, thickest at the ground and a
+  haze above, and it's denser. Seen from under the cloud it's drawn in front of the cloud, so the overcast above is a
+  misty grey-green rather than dark.
+
 ## 1.3.2
 - **Ground fog** under the Mushroom Bomb's lingering cloud: a low, thin grey-green fog that hugs the ground and follows
   the hills. It's faint seen from above and thickens toward the horizon, about half fogged 2 km off at ground level.

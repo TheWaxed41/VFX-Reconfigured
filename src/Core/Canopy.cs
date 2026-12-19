@@ -16,7 +16,7 @@ namespace VFXReconfigured.Core
         public double Thickness;        // (m)
         public double StartRadius;      // its radius when it starts: the cap's (m)
         public double MaxRadius;        // (m)
-        public double SpreadSeconds=1200;   // it covers 63% of the way out in this, 95% in three times this
+        public double SpreadSeconds=400;    // it covers 63% of the way out in this, 95% in three times this (1.3.3: 1200 before)
         public double Life;             // (s) from the detonation
         public float Seed;
         // How much light it stops straight through it when fully formed (optical depth): e^-6, a third of a percent.
@@ -28,10 +28,10 @@ namespace VFXReconfigured.Core
         {
             return new CanopyPlan
             {
-                Delay=1.5*cloud.RiseSeconds,
+                Delay=cloud.RiseSeconds,                       // (1.3.3: forming inside the cap as it stalls at its height)
                 Mid=deckMid>0?deckMid:cloud.Altitude+0.92*cloud.Top,
                 Thickness=deckThickness>0?Numbers.Clamp(deckThickness,1500,6000):Numbers.Clamp(0.7*Math.Min(cloud.ScaleHeight,1e5),1500,8000),
-                StartRadius=cloud.CapFinal,
+                StartRadius=0.55*cloud.CapFinal,
                 MaxRadius=Math.Max(cloud.CapFinal*2,Math.Min(100000,0.35*bodyRadius)),
                 Life=3*day,
                 Seed=cloud.Seed,
@@ -46,7 +46,7 @@ namespace VFXReconfigured.Core
             s.Visible=true;
             s.Radius=StartRadius+(MaxRadius-StartRadius)*(1-Math.Exp(-t/SpreadSeconds));
             // (thickening as it spreads out of the cap over the first minutes; thinning out over the last day)
-            s.Opacity=Smooth(0,90,t)*(1-Smooth(Life-Math.Min(Life/3,86400),Life,s.Age));
+            s.Opacity=Smooth(0,40,t)*(1-Smooth(Life-Math.Min(Life/3,86400),Life,s.Age));
             return s;
         }
         public bool Expired(double ut) { return ut-StartUT>=Life; }
