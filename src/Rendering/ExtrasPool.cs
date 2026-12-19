@@ -119,7 +119,7 @@ namespace VFXReconfigured.Rendering
             order=new int[slots.Length];
             try { for(int i=0;i<slots.Length;i++) slots[i]=new ExtrasInstance(i,assets,s.ParticlesPerEffect); }
             catch { Dispose(); throw; }
-            LensPass.Material=assets.Lens; LensPass.GlowMaterial=assets.ExoticGlow; LensPass.TintMaterial=assets.TintSphere;
+            LensPass.Material=assets.Lens; LensPass.GlowMaterial=assets.ExoticGlow; LensPass.TintMaterial=assets.TintSphere; BlastClouds.Material=assets.BlastCloud;
             Camera.onPreCull+=OnPreCull; hooked=true;
         }
         // A free slot, or the oldest one.
@@ -173,7 +173,7 @@ namespace VFXReconfigured.Rendering
             public int Compare(int a,int b) { return s[b].LightWanted.CompareTo(s[a].LightWanted); }
         }
         // Something of ours needs the scene's depth this frame (the glows, tints and volumes are cut by it).
-        bool AnyDrawn { get { if(LensPass.Busy) return true; for(int i=0;i<slots.Length;i++) if(slots[i].Active) return true; return false; } }
+        bool AnyDrawn { get { if(LensPass.Busy||BlastClouds.Count>0) return true; for(int i=0;i<slots.Length;i++) if(slots[i].Active) return true; return false; } }
         internal bool Quiet { get { for(int i=0;i<slots.Length;i++) if(slots[i].Active) return false; return true; } }
         internal int Active { get { int n=0; for(int i=0;i<slots.Length;i++) if(slots[i].Active) n++; return n; } }
         static readonly int EveCloudImageId=Shader.PropertyToID("scattererReconstructedCloud"), EveCloudDistanceId=Shader.PropertyToID("historyDistance");
@@ -186,6 +186,7 @@ namespace VFXReconfigured.Rendering
             {
                 if(!CameraRig.IsFlight(cam)) return;
                 for(int i=0;i<slots.Length;i++) slots[i].ShowFor(cam);
+                BlastClouds.PreCull(cam);
                 if(cam!=CameraRig.Near) return;
                 Clouds(cam);
                 LensPass.PreCull(cam);
@@ -214,6 +215,7 @@ namespace VFXReconfigured.Rendering
             if(hooked) { Camera.onPreCull-=OnPreCull; hooked=false; }
             if(slots!=null) for(int i=0;i<slots.Length;i++) if(slots[i]!=null) slots[i].Destroy();
             LensPass.Dispose();
+            BlastClouds.Dispose();
             if(assets!=null) assets.Dispose();
         }
     }

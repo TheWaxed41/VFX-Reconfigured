@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.2.0
+- Far Future Weaponry's antimatter weapons and Mushroom Bomb have an explosion of their own, drawn by this addon in
+  place of VEFX's recoloured one (VEFX's is taken away; VGFX's ground effects stay): a ray-marched cloud with a blinding
+  flash, a white-hot fireball that grows in a fraction of a second, cools and rises as a thermal, rolling into a
+  mushroom cap on a stem when it went off near the ground. Sized from the burst's energy (fireball about 61 m x kt^0.4,
+  cloud top about 3 km x kt^0.25, at most 40 km), lit by the sun and the sky, drawn across both flight cameras.
+  - Antimatter: a clean, almost smokeless white-violet fireball with a short violet glow of ionised air round it, then
+    a pale cloud with a faint violet glow in its cap.
+  - Mushroom Bomb: green fire and a dark green cloud that keeps glowing green inside.
+  - In space: a flash and a glowing plasma shell that expands and fades (with BDNukes, BDNukes still draws them in space).
+  - A light follows the fireball. Setting: Explosion Effects > "Own antimatter and mushroom explosions" (off: VEFX's
+    explosion recoloured, as in 1.1).
+- The shader bundle has a fifth shader (BlastCloud): rebuild it.
+
 ## 1.1.1
 - The Mushroom Bomb's dark green smoke is now given to its own explosion (VEFX's smoke colour for that one blast),
   so other explosions nearby keep their own smoke. A nuclear cloud's smoke is still recoloured on screen (VEFX's

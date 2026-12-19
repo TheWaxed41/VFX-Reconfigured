@@ -8,6 +8,7 @@ namespace VFXReconfigured.Core
         public bool ExoticFuels=true;    // antimatter, Graviolium, lithium, salt water, pulse units
         public bool BatterySparks=true;  // venting cells and the arc flash of a destroyed battery
         public bool Recolours=true;      // the violet of antimatter, the green of the mushroom look
+        public bool OwnExplosions=true;  // 1.2: the antimatter and mushroom looks drawn by this addon (BlastCloud), not VEFX recoloured
         public bool Lighting=true;
         public bool Debug;
         public bool HideOtherButtons=true;   // VEFX's and VGFX's own toolbar buttons taken off
@@ -21,7 +22,7 @@ namespace VFXReconfigured.Core
         }
         public void CopyFrom(AddonSettings o)
         {
-            Enabled=o.Enabled; ExoticFuels=o.ExoticFuels; BatterySparks=o.BatterySparks; Recolours=o.Recolours; Lighting=o.Lighting; Debug=o.Debug; HideOtherButtons=o.HideOtherButtons;
+            Enabled=o.Enabled; ExoticFuels=o.ExoticFuels; BatterySparks=o.BatterySparks; Recolours=o.Recolours; OwnExplosions=o.OwnExplosions; Lighting=o.Lighting; Debug=o.Debug; HideOtherButtons=o.HideOtherButtons;
             MaxLights=o.MaxLights; MaxEffects=o.MaxEffects; ParticlesPerEffect=o.ParticlesPerEffect; Distance=o.Distance;
         }
     }

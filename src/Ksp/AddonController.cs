@@ -125,6 +125,7 @@ namespace VFXReconfigured.Ksp
             {
                 EffectsApi.Refresh();
                 Recolours.Tick();
+                BlastClouds.Tick();
                 if(settings.Structure!=structure&&pool.Quiet) Rebuild();
                 bool drawing=!(MapView.MapIsEnabled||TimeWarp.CurrentRate>4);
                 // (watching BDArmory even with the effects off: VEFX's explosions under BDNukes are still taken away)
@@ -200,6 +201,16 @@ namespace VFXReconfigured.Ksp
             float ball=(float)Extras.WarheadFireball(d.Info,Extras.Burnable(d.Info));
             bool ground=SnapshotReader.GroundBelow(d.Position+up*2,up,Mathf.Max(ball,4)+2,out below);
             if(ground) at=below;
+            // 1.2: its own explosion (BlastCloud) in place of VEFX's, which is taken away (VGFX's ground effects stay).
+            if(settings.OwnExplosions&&BlastClouds.Available)
+            {
+                var cloud=new BlastCloudPlan { Look=look=="mushroom"?CloudLook.Mushroom:CloudLook.Antimatter, Kilotons=d.Info.TntKg/1e6, Air=air,
+                    Height=ground?Vector3.Distance(d.Position,below):1e9, Seed=(float)((++seed%997)*0.731) };
+                Suppress(d.Position,Mathf.Max(nuclear?800:60,3*(float)cloud.Fireball),nuclear,"drawn as its own "+look+" explosion");
+                BlastClouds.Add(cloud,d.Position,body);
+                Note(d,"its own "+look+" explosion");
+                return;
+            }
             if(look=="mushroom")
             {
                 if(settings.Recolours) { Recolours.Add(at,up,kt,nuclear?0:ball,air,Recolours.MushroomGreen,Recolours.MushroomSmoke,0.55f,nuclear?180:40); recolours++; }

@@ -108,6 +108,7 @@ namespace VFXReconfigured.Rendering
             b.AddonToggle(blast,L("VfxrExoticFuels","Exotic fuels"),L("VfxrExoticFuelsHint","Antimatter's glow, Graviolium's lens, burning lithium, nuclear salt water and fission pulse units, when installed."),
                 ()=>s.ExoticFuels,v=>s.ExoticFuels=v,()=>s.Enabled);
             b.AddonToggle(blast,L("VfxrBatterySparks","Battery sparks"),L("VfxrBatterySparksHint","A destroyed battery's arc flash and venting cells."),()=>s.BatterySparks,v=>s.BatterySparks=v,()=>s.Enabled);
+            b.AddonToggle(blast,L("VfxrOwnExplosions","Own antimatter and mushroom explosions"),L("VfxrOwnExplosionsHint","Far Future Weaponry's antimatter weapons and Mushroom Bomb get their own explosion (a white-hot fireball rising into a mushroom cloud; in space a flash and a glowing shell) instead of VEFX's, recoloured. Ground effects stay VGFX's."),()=>s.OwnExplosions,v=>s.OwnExplosions=v,()=>s.Enabled);
             b.AddonToggle(blast,L("VfxrRecolours","Weapon colours"),L("VfxrRecoloursHint","Antimatter's fire turns violet; Far Future Weaponry's Mushroom Bomb burns green."),()=>s.Recolours,v=>s.Recolours=v,()=>s.Enabled);
             if(h.TestExtras!=null)
                 blast.Rows.Add(new UiRow { Kind=UiRowKind.Action, Label=L("VfxrTestExtras","Test effect"), Hint=L("VfxrTestExtrasHint","The effect alone, in front of the camera, without an explosion under it."),

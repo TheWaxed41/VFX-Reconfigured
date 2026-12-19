@@ -11,9 +11,9 @@ namespace VFXReconfigured.Rendering
     // Without the bundle (or on an unsupported API) only the sparks are drawn, with the game's particle shaders.
     internal sealed class AddonAssets : IDisposable
     {
-        internal Material ExoticGlow, Lens, TintSphere;
+        internal Material ExoticGlow, Lens, TintSphere, BlastCloud;   // (1.2: BlastCloud, the antimatter and mushroom explosions)
         internal readonly Material Glow, Cloud;     // the sparks' additive and alpha-blended sprites
-        Shader ownedGlow, ownedLens, ownedTint, particle;
+        Shader ownedGlow, ownedLens, ownedTint, ownedCloud, particle;
         readonly Texture2D glowTexture, cloudTexture;
         internal string Status="no bundle";
         internal const string BundleFile="vfxr-windows.unity3d";
@@ -63,9 +63,10 @@ namespace VFXReconfigured.Rendering
                 ownedGlow=Supported(bundle,"ExoticGlow"); if(ownedGlow!=null) ExoticGlow=new Material(ownedGlow);
                 ownedLens=Supported(bundle,"GravLens"); if(ownedLens!=null) Lens=new Material(ownedLens);
                 ownedTint=Supported(bundle,"TintSphere"); if(ownedTint!=null) TintSphere=new Material(ownedTint);
+                ownedCloud=Supported(bundle,"BlastCloud"); if(ownedCloud!=null) BlastCloud=new Material(ownedCloud);
                 particle=Supported(bundle,"Particle");
                 Status="bundle loaded (glow "+(ExoticGlow!=null)+", lens "+(Lens!=null)+", tint "+(TintSphere!=null)+
-                    (TintSphere!=null?" with "+TintSphere.passCount+" passes":"")+", particles "+(particle!=null)+")";
+                    (TintSphere!=null?" with "+TintSphere.passCount+" passes":"")+", particles "+(particle!=null)+", blast cloud "+(BlastCloud!=null)+")";
             }
             catch(Exception ex) { Status="bundle failed: "+ex.GetType().Name+": "+ex.Message; }
             finally { if(bundle!=null) bundle.Unload(false); }
@@ -111,9 +112,9 @@ namespace VFXReconfigured.Rendering
         }
         public void Dispose()
         {
-            foreach(UnityEngine.Object o in new UnityEngine.Object[]{ExoticGlow,Lens,TintSphere,Glow,Cloud,glowTexture,cloudTexture,ownedGlow,ownedLens,ownedTint,particle})
+            foreach(UnityEngine.Object o in new UnityEngine.Object[]{ExoticGlow,Lens,TintSphere,BlastCloud,Glow,Cloud,glowTexture,cloudTexture,ownedGlow,ownedLens,ownedTint,ownedCloud,particle})
                 if(o!=null) UnityEngine.Object.Destroy(o);
-            ExoticGlow=null; Lens=null; TintSphere=null;
+            ExoticGlow=null; Lens=null; TintSphere=null; BlastCloud=null;
         }
     }
 }

@@ -1,4 +1,4 @@
-# VFX Reconfigured 1.1.1
+# VFX Reconfigured 1.2.0
 
 An addon to **Volumetric Explosion FX** (VEFX) and **Volumetric Ground FX** (VGFX) by Warnix, for Kerbal Space Program
 1.12.5. VEFX draws the explosions and VGFX the engine dust and steam; this addon draws what they have no picture of, over
@@ -30,8 +30,12 @@ Windows (DirectX 11). Its toolbar button opens the settings, in flight and at th
 
 **Batteries**: a blue arc flash, then jets of sparks and flame vented cell after cell, hissing and crackling.
 
-**Far Future Weaponry's weapon looks** (with BDArmory): an antimatter weapon gets the violet glow and a pink flash over
-its blast; the Mushroom Bomb's fire turns green and its smoke dark green.
+**Far Future Weaponry's weapon looks** (with BDArmory): its antimatter weapons and Mushroom Bomb get an explosion of
+their own in place of VEFX's: a blinding flash and a white-hot fireball that grows, cools and rises, rolling into a
+mushroom cloud (with a stem when it went off near the ground), lit by the sun. Antimatter's fireball is clean and
+white-violet, with a short violet glow of ionised air round it, and leaves a pale cloud; the Mushroom Bomb's burns
+green and leaves a dark green cloud that keeps glowing. In space: a flash and a glowing shell of plasma that expands and
+fades. VGFX's ground effects stay. (Switched off in the settings, VEFX's explosion is recoloured instead, as before.)
 
 **For other mods**: an effects API (`VFXReconfigured.EffectsApi`, found by reflection): gravitational lenses, glows,
 tinting spheres, glowing volumes, weapon looks and time zones. Far Future Weaponry uses it.
@@ -52,8 +56,9 @@ VEFX's and VGFX's own toolbar buttons are hidden (Explosion Effects > Window bri
 
 - The addon draws over VEFX's explosions and recolours them; it doesn't change how VEFX draws them. An antimatter tank's
   explosion is VEFX's usual blast of the part (with the violet glow and fire over it), not a nuclear one.
-- The violet and green fire is recoloured on screen round the blast, so another explosion's fire right beside it is
-  tinted too (VEFX has no fire colour of its own for one explosion). Non-nuclear smoke is the blast's own.
+- With the weapon explosions switched off in the settings, the violet and green fire is recoloured on screen round the
+  blast, so another explosion's fire right beside it is tinted too.
+- With BDNukes on, BDNukes draws Far Future Weaponry's nukes in space (its plasma shell); this addon draws them in air.
 - With BDNukes on, BDArmory's nukes are BDNukes' alone: VEFX's explosion of them is taken away (as is VEFX's explosion
   of a weapon another mod draws itself, EffectsApi look "none").
 - Another mod's time zone (EffectsApi.TimeScale) slows only this addon's effects, not VEFX's.

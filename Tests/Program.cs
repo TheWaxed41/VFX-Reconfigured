@@ -39,11 +39,27 @@ class Program
             "Malformed translated formatting does not break the settings window");
         Check(new UiText("fr-fr").Format("Value","Value: {0}",1.5)=="Value: 1,5","Fallback messages retain the selected numeric culture");
     }
+    static void BlastCloudChecks()
+    {
+        var air=new BlastCloudPlan { Look=CloudLook.Antimatter, Kilotons=5, Air=1, Height=5 };
+        var early=air.At(0.05); var mid=air.At(20); var late=air.At(air.Life*0.95);
+        Check(early.Visible&&early.Heat>0.9&&early.CapHeight<air.Fireball,"A young antimatter fireball is white-hot and has not risen");
+        Check(mid.CapHeight>early.CapHeight&&mid.CapRadius>early.CapRadius&&mid.Roll>0.5&&mid.Heat<0.2,"It rises, widens, rolls into a cap and cools");
+        Check(mid.StemStrength>0.5&&new BlastCloudPlan{Kilotons=5,Air=1,Height=5000}.At(20).StemStrength==0,"A burst near the ground draws up a stem; a high air burst does not");
+        Check(late.Smoke<0.5&&!air.At(air.Life+1).Visible,"The cloud fades out at the end of its life");
+        Check(mid.CapHeight-0.0<=mid.BoundCentre+mid.BoundRadius&&-air.Height>=mid.BoundCentre-mid.BoundRadius-1,"The bounding sphere holds the cap and the stem down to the ground");
+        Check(air.Top<=40000&&new BlastCloudPlan{Kilotons=50000,Air=1}.Top<=40000&&new BlastCloudPlan{Kilotons=0.001,Air=1}.Top>=3*new BlastCloudPlan{Kilotons=0.001,Air=1}.Fireball,"The cloud's top is capped at 40 km and clears its own fireball");
+        var space=new BlastCloudPlan { Look=CloudLook.Antimatter, Kilotons=5, Air=0 };
+        var s1=space.At(0.5); var s2=space.At(2);
+        Check(space.Space&&s2.ShellRadius>s1.ShellRadius&&s2.ShellGlow<s1.ShellGlow&&s1.Smoke==0&&space.Life<10,"In space: a glowing shell that expands and fades, no smoke, short-lived");
+        Check(new BlastCloudPlan{Look=CloudLook.Mushroom}.GlowFloor>new BlastCloudPlan{Look=CloudLook.Antimatter}.GlowFloor,"The Mushroom Bomb's green glows on in its cloud; antimatter's only faintly");
+    }
     static void Main()
     {
         try
         {
             LocalizationChecks();
+            BlastCloudChecks();
             {
                 var c=new ResourceClassifier();
                 Check(c.Classify(Part(0,new[]{R("ElectricCharge",0)}))==PartKind.Battery,"Battery classification");

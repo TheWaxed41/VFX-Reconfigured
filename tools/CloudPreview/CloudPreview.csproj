@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- VFX Reconfigured 1.2: renders BlastCloud.shader's field on the CPU (CloudField.cs mirrors the shader) to PNGs, for
+       tuning the antimatter and mushroom explosions without the game. dotnet run -c Release, then an output folder -->
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><EnableDefaultCompileItems>false</EnableDefaultCompileItems><ImplicitUsings>disable</ImplicitUsings><Nullable>disable</Nullable><Optimize>true</Optimize></PropertyGroup>
+  <ItemGroup><Compile Include="../../src/Core/**/*.cs"/><Compile Include="*.cs"/></ItemGroup>
+</Project>

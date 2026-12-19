@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build VFX Reconfigured's shader bundle (Assets/vfxr-<target>.unity3d: ExoticGlow, GravLens, TintSphere, Particle) in an
+"""Build VFX Reconfigured's shader bundle (Assets/vfxr-<target>.unity3d: ExoticGlow, GravLens, TintSphere, Particle, BlastCloud) in an
 ignored scratch Unity project (work/unity-vfxr). Needs Unity 2019.4.18f1 (unityEditor in config.local.json or UNITY_EDITOR).
 
 Usage: python3 tools/shaders.py --target windows

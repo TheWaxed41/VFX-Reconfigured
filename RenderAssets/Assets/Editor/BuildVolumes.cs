@@ -46,9 +46,9 @@ public static class BuildVolumes
         catch(Exception e) { Debug.LogError("[VFXR] couldn't read the shader messages: "+e.Message); }
     }
 
-    // VFX Reconfigured 1.0: its own four shaders (the exotic glow, the gravitational lens, the tinting spheres, the sparks'
+    // VFX Reconfigured 1.0: its own shaders (the exotic glow, the gravitational lens, the tinting spheres, the sparks'
     // particles) in Assets/vfxr-<platform>.unity3d. VEFX's own shaders are its own bundle's.
-    static readonly string[] Shaders={"ExoticGlow","GravLens","TintSphere","Particle"};
+    static readonly string[] Shaders={"ExoticGlow","GravLens","TintSphere","Particle","BlastCloud"};
     public static void Build()
     {
         try
