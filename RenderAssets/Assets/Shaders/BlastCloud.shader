@@ -44,7 +44,8 @@ Shader "VFXReconfigured/BlastCloud"
         _BcHaze ("Haze: per metre at sea level, scale height (m), -, -", Vector) = (0,8000,0,0)
         _BcHazeCol ("Haze colour", Color) = (0.6,0.68,0.8,1)
         _BcDeck0 ("Deck in front: body radius, middle, half thickness, radius", Vector) = (600000,0,1,0)
-        _BcDeck1 ("Deck in front: opacity, depth, seed, fog per metre", Vector) = (0,6,0,0)
+        _BcDeck1 ("Deck in front: opacity, depth, seed, fog per metre at the ground", Vector) = (0,6,0,0)
+        _BcDeck2 ("Deck's fog: thinning height (m), share left aloft, -, -", Vector) = (300,0.3,0,0)
         _BcNoise ("Noise volume", 3D) = "" {}
     }
     SubShader
@@ -63,7 +64,7 @@ Shader "VFXReconfigured/BlastCloud"
             UNITY_DECLARE_DEPTH_TEXTURE(_CameraDepthTexture);
             float4x4 _BcFrame;
             float4 _BcShape0, _BcShape1, _BcHeat, _BcShell, _BcTime, _BcBound, _BcClip;
-            float4 _BcHot, _BcWarm, _BcCool, _BcAlbedo, _BcHaloCol, _BcSun, _BcSunCol, _BcSky, _BcShock, _BcFlash, _BcOrigin, _BcAtmos, _BcBolt, _BcBoltCol, _BcHaze, _BcHazeCol, _BcDeck0, _BcDeck1;
+            float4 _BcHot, _BcWarm, _BcCool, _BcAlbedo, _BcHaloCol, _BcSun, _BcSunCol, _BcSky, _BcShock, _BcFlash, _BcOrigin, _BcAtmos, _BcBolt, _BcBoltCol, _BcHaze, _BcHazeCol, _BcDeck0, _BcDeck1, _BcDeck2;
             float4x4 _BcDeckFrame;   // (1.3.4) this cloud's frame to the deck's
             sampler3D _BcNoise;
             static const float3 DustCol=float3(0.26,0.23,0.2);   // (1.3.4: dark, was 0.62,0.56,0.48)
@@ -178,15 +179,19 @@ Shader "VFXReconfigured/BlastCloud"
                 float n=tex3Dlod(_BcNoise,float4(q.x/30000+seed,q.z/30000,0.37+0.1*seed,0)).r;
                 return smoothstep(0,0.25*R,R-(along+(big-0.5)*0.8*R+(n-0.5)*0.3*R));
             }
-            // How far along a ray (from o along d) to where it meets a sphere round the body's middle: in, out.
-            float2 Shell(float3 o,float3 d,float radius)
+            // (1.3.4.1) How thick the deck and its fog are at q (deck frame), per metre: the deck a slab of its mean density
+            // between its underside and top, the fog under it as BlastCanopy's (thick at the ground, a haze aloft), both
+            // only where the deck lies overhead.
+            float DeckSigma(float3 q,float deckSigma,float base,float top)
             {
-                float3 oc=o+float3(0,_BcDeck0.x,0);
-                float b=dot(oc,d), c=dot(oc,oc)-radius*radius, disc=b*b-c;
-                if(disc<=0) return float2(0,0);
-                float sq=sqrt(disc); return float2(-b-sq,-b+sq);
+                float alt=length(q+float3(0,_BcDeck0.x,0))-_BcDeck0.x;
+                if(alt>top) return 0;
+                float cov=DeckCover(q)*_BcDeck1.x;
+                if(cov<=0.001) return 0;
+                if(alt>base) return deckSigma*cov;
+                float h=max(alt,0);
+                return _BcDeck1.w*(_BcDeck2.y+(1-_BcDeck2.y)*exp(-h/_BcDeck2.x))*cov;
             }
-            float Overlap(float2 span,float s) { return max(0,min(s,span.y)-max(0,span.x)); }
             float3 FireColour(float t)
             {
                 return t>0.5?lerp(_BcWarm.rgb,_BcHot.rgb,(t-0.5)*2):lerp(_BcCool.rgb,_BcWarm.rgb,t*2);
@@ -242,8 +247,14 @@ Shader "VFXReconfigured/BlastCloud"
                 bool deck=_BcDeck1.x>0.001;
                 float3 od=mul(_BcDeckFrame,float4(o,1)).xyz, dd=normalize(mul((float3x3)_BcDeckFrame,d));
                 float dHalf=_BcDeck0.z, base=max(_BcDeck0.y-0.8*dHalf,200);
-                float2 topSpan=deck?Shell(od,dd,_BcDeck0.x+_BcDeck0.y+0.8*dHalf):float2(0,0), baseSpan=deck?Shell(od,dd,_BcDeck0.x+base):float2(0,0);
-                float deckSigma=0.5*_BcDeck1.y/(1.6*dHalf);
+                float deckTop=_BcDeck0.y+0.8*dHalf, deckSigma=0.25*_BcDeck1.y/(1.6*dHalf);   // (1.3.5: half 1.3.4's, so its cap shows dimly in the deck round it)
+                // (what's in front of the cloud: marched from the eye to where the cloud's bound begins, along the way)
+                float tau=0;
+                if(deck)
+                {
+                    float pre=s0/12;
+                    [loop] for(int j=0;j<12;j++) tau+=DeckSigma(od+dd*((j+0.5)*pre),deckSigma,base,deckTop)*pre;
+                }
                 float wsum=0, asum=0;
                 float jit=frac(sin(dot(i.pos.xy,float2(12.9898,78.233)))*43758.5453);
                 float R=max(_BcShape0.y,0.5), sigma=7/R, a=0.25*R;
@@ -257,11 +268,7 @@ Shader "VFXReconfigured/BlastCloud"
                     float3 p=o+d*s;
                     // (what of it gets through the deck and fog in front)
                     float seen=1;
-                    if(deck)
-                    {
-                        float inBase=Overlap(baseSpan,s), inDeck=max(Overlap(topSpan,s)-inBase,0);
-                        seen=exp(-DeckCover(od+dd*s)*_BcDeck1.x*(deckSigma*inDeck+_BcDeck1.w*inBase));
-                    }
+                    if(deck) { tau+=DeckSigma(od+dd*s,deckSigma,base,deckTop)*ds; seen=exp(-tau); }
                     col+=FreeLight(p)*(T*ds*seen);
                     float heat, dust, flame;
                     float dens=Density(p,true,heat,dust,flame);

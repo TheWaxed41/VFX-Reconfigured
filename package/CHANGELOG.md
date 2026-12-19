@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.5
+- **Fixed:** the Mushroom Bomb's cloud was nearly invisible everywhere in 1.3.4. Seeing it through the lingering cloud
+  and its fog counted the whole line of sight as if it ran under the deck: the deck's coverage was taken at the mushroom
+  (always under it), not along the way. The line of sight is now stepped through, taking the deck's coverage and the
+  fog's thickness at each point, so only deck and fog that really lie in front of it hide it.
+- **The deck hides the mushroom less,** at half 1.3.4's strength, so its cap still shows dimly through the deck around
+  it.
+
 ## 1.3.4
 - **The Mushroom Bomb's own cloud lingers about a game day** (with "Mushroom Bomb's lingering cloud" on). Its fire and
   dust die down as before, then its smoke hangs on, the stem slowly thinning, and it fades over the last fifth of the day.

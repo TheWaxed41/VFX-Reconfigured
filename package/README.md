@@ -1,4 +1,4 @@
-# VFX Reconfigured 1.3.4
+# VFX Reconfigured 1.3.5
 
 An addon to **Volumetric Explosion FX** (VEFX) and **Volumetric Ground FX** (VGFX) by Warnix, for Kerbal Space Program
 1.12.5. VEFX draws the explosions and VGFX the engine dust and steam; this addon draws what they have no picture of, over

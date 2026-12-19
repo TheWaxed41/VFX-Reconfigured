@@ -37,6 +37,7 @@ namespace VFXReconfigured.Rendering
         static readonly int[] Above={0,2,1}, Below={0,1,2};
         // (1.3.3) the fog from the deck down: per metre at the ground, thinning by e every 300 m up to 30% of that, on up to the deck
         const float FogHeight=300, FogDensity=0.0005f, FogAloft=0.3f;
+        internal static Vector4 FogShape { get { return new Vector4(FogHeight,FogAloft,0,0); } }
 
         internal static bool Any { get { return Available&&shown.Count>0; } }
 
@@ -223,8 +224,8 @@ namespace VFXReconfigured.Rendering
             c.a=1; return c;
         }
         // (1.3.4) The deck nearest a point (world) on this body, for the Mushroom Bomb's cloud to be seen through: its frame,
-        // shape (body radius, middle, half thickness, radius), look (opacity, depth, seed, -) and the fog's mean density per
-        // metre under it. False if none.
+        // shape (body radius, middle, half thickness, radius) and look (opacity, depth, seed, the fog's density per metre at
+        // the ground). False if none.
         internal static bool Nearest(CelestialBody body,Vector3 world,out Matrix4x4 frame,out Vector4 shape,out Vector4 look)
         {
             frame=Matrix4x4.identity; shape=Vector4.zero; look=Vector4.zero;
@@ -237,11 +238,11 @@ namespace VFXReconfigured.Rendering
             }
             if(best==null) return false;
             CanopyPlan p=best.Plan;
-            double half=0.5*p.Thickness, bse=Math.Max(p.Mid-0.8*half,200);
-            double meanFog=FogDensity*(FogAloft+(1-FogAloft)*FogHeight/bse*(1-Math.Exp(-bse/FogHeight)));
+            double half=0.5*p.Thickness;
+
             frame=BlastClouds.Frame(best.At,best.Up);
             shape=new Vector4((float)best.Body.Radius,(float)p.Mid,(float)half,(float)best.State.Radius);
-            look=new Vector4((float)best.State.Opacity,(float)CanopyPlan.Depth,p.Seed,(float)meanFog);
+            look=new Vector4((float)best.State.Opacity,(float)CanopyPlan.Depth,p.Seed,FogDensity);
             return true;
         }
         internal static void Add(CanopyPlan p)

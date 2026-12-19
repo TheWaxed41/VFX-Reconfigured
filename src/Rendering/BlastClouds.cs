@@ -39,7 +39,7 @@ namespace VFXReconfigured.Rendering
             SkyId=Shader.PropertyToID("_BcSky"), BoltId=Shader.PropertyToID("_BcBolt"), BoltColId=Shader.PropertyToID("_BcBoltCol"), ShockId=Shader.PropertyToID("_BcShock"), FlashId=Shader.PropertyToID("_BcFlash"),
             OriginId=Shader.PropertyToID("_BcOrigin"), AtmosId=Shader.PropertyToID("_BcAtmos"), NoiseId=Shader.PropertyToID("_BcNoise"),
             HazeId=Shader.PropertyToID("_BcHaze"), HazeColId=Shader.PropertyToID("_BcHazeCol"), DeckFrameId=Shader.PropertyToID("_BcDeckFrame"),
-            Deck0Id=Shader.PropertyToID("_BcDeck0"), Deck1Id=Shader.PropertyToID("_BcDeck1");
+            Deck0Id=Shader.PropertyToID("_BcDeck0"), Deck1Id=Shader.PropertyToID("_BcDeck1"), Deck2Id=Shader.PropertyToID("_BcDeck2");
         static Texture3D noise;
         // (1.2.2) The noise volume (Core/CloudNoise.cs), made once.
         internal static Texture3D Noise()
@@ -236,7 +236,7 @@ namespace VFXReconfigured.Rendering
                 if(Canopies.Nearest(c.Body,c.At,out deckFrame,out deck0,out deck1))
                 {
                     block.SetMatrix(DeckFrameId,deckFrame*frame.inverse);
-                    block.SetVector(Deck0Id,deck0); block.SetVector(Deck1Id,deck1);
+                    block.SetVector(Deck0Id,deck0); block.SetVector(Deck1Id,deck1); block.SetVector(Deck2Id,Canopies.FogShape);
                 }
                 else block.SetVector(Deck1Id,Vector4.zero);
                 buffer.DrawMesh(quad,Matrix4x4.identity,Material,0,0,block);
