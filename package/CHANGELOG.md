@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.7
+- **Fixed a stutter every 5 seconds,** worst with a big ship: the search for EVE's clouds looked through every object in
+  the scene each time. It now reads EVE's own list, which takes next to no time.
+- **Volumetric Explosion FX does the same search, and so stuttered too.** With EVE installed, VFX Reconfigured now holds
+  it off until EVE's clouds change. Nothing of VEFX's is modified on disk, and nothing changes in how explosions look.
+
 ## 1.3.6
 - **The Mushroom Bomb's cloud is no longer dimmed by the fog under the lingering cloud,** only by the lingering cloud
   itself where it lies in front. Under the deck the fog made it look too transparent.

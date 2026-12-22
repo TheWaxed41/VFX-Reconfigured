@@ -22,22 +22,32 @@ namespace VFXReconfigured.Ksp
         internal static Vector4 DeckHi { get; private set; }
         static Type cloudsObject; static FieldInfo bodyField, layerField; static PropertyInfo inner, outer, planet;
         static bool searched, failed; static float nextScan; static string scannedBody, logged;
+        // 1.3.7: EVE's own list of its clouds, read every 5 s. FindObjectsOfType looked through every object in the scene each
+        // time (every part's modules): a stutter every 5 s with a big ship about. (Far Future Weaponry sets nextScan and
+        // scannedBody by name: keep them.)
+        static FieldInfo eveList; static int scans; static string listed;
         internal static void Refresh(CelestialBody body)
         {
             if(failed||body==null) { Known=false; return; }
             if(Time.realtimeSinceStartup<nextScan&&scannedBody==body.bodyName) return;
+            if(scannedBody!=body.bodyName) scans=0;
             nextScan=Time.realtimeSinceStartup+5; scannedBody=body.bodyName;
             try
             {
                 if(!searched) { searched=true; Find(); }
                 if(cloudsObject==null||bodyField==null||layerField==null) { Known=false; return; }
                 if(!reportedDraw) { reportedDraw=true; ReportCloudDraw(); }
-                UnityEngine.Object[] objects=UnityEngine.Object.FindObjectsOfType(cloudsObject);
+                System.Collections.IList objects=eveList!=null?eveList.GetValue(null) as System.Collections.IList:null;
+                bool own=objects!=null;
+                // (an EVE that keeps no such list: the slow way, twice on reaching a body, and no more)
+                if(!own) { objects=UnityEngine.Object.FindObjectsOfType(cloudsObject); if(++scans>=2) nextScan=float.MaxValue; }
                 var layers=new System.Collections.Generic.List<Vector2>(); int skipped=0; string all="";
-                for(int i=0;i<objects.Length;i++)
+                for(int i=0;i<objects.Count;i++)
                 {
-                    if(bodyField.GetValue(objects[i]) as string!=body.bodyName) continue;
-                    object layer=layerField.GetValue(objects[i]);
+                    UnityEngine.Object cloud=objects[i] as UnityEngine.Object;
+                    if(cloud==null) continue;
+                    if(bodyField.GetValue(cloud) as string!=body.bodyName) continue;
+                    object layer=layerField.GetValue(cloud);
                     if(layer==null) continue;
                     float r=(float)planet.GetValue(layer,null), a=(float)inner.GetValue(layer,null)-r, b=(float)outer.GetValue(layer,null)-r;
                     // Ground-level weather (fog, rain: -20 to 2150 m over Kerbin) is kept now: EVE's image says where it
@@ -55,16 +65,42 @@ namespace VFXReconfigured.Ksp
                 Vector4 dlo=Vector4.zero, dhi=Vector4.zero;
                 for(int i=0;i<decks.Count;i++) { dlo[i]=decks[i].x; dhi[i]=decks[i].y; }
                 DeckLo=dlo; DeckHi=dhi;
-                text=Known?body.bodyName+" "+text:objects.Length>0&&skipped>0?body.bodyName+" none used":body.bodyName+" none found ("+objects.Length+" EVE cloud object(s) in the scene)";
+                text=Known?body.bodyName+" "+text:objects.Count>0&&skipped>0?body.bodyName+" none used":body.bodyName+" none found ("+objects.Count+" EVE cloud object(s) loaded)";
                 if(skipped>0) text+=" ("+skipped+" very tall layer(s) not used)";
                 text+="; every layer: "+(all.Length>0?all:"none");
                 if(text!=logged) { logged=text; Debug.Log("[VFXR] Cloud layers (EVE): "+text+(Known?": explosions behind EVE's clouds in these layers are hidden by them":"")); }
+                if(own) Upstream(body.bodyName,body.bodyName+" "+all);
             }
             catch(Exception ex)
             {
                 failed=true; Known=false;
                 Debug.LogWarning("[VFXR] Cloud layers unreadable ("+ex.GetType().Name+"): explosions are drawn over the clouds");
             }
+        }
+        // VEFX looks for the same clouds the same slow way every 5 s. It only needs to when they've changed, which EVE's list
+        // tells: once it has looked, it's put off until they do (or until it's at another body, which it checks itself).
+        static bool upstreamLooked; static FieldInfo upNext, upBody;
+        static void Upstream(string body,string now)
+        {
+            if(!upstreamLooked)
+            {
+                upstreamLooked=true;
+                foreach(AssemblyLoader.LoadedAssembly a in AssemblyLoader.loadedAssemblies)
+                {
+                    Type t=a.assembly.GetType("VolumetricExplosionFX.Ksp.CloudLayers");
+                    if(t==null) continue;
+                    const BindingFlags any=BindingFlags.Static|BindingFlags.Public|BindingFlags.NonPublic;
+                    FieldInfo n=t.GetField("nextScan",any), b=t.GetField("scannedBody",any);
+                    if(n!=null&&n.FieldType==typeof(float)&&b!=null&&b.FieldType==typeof(string)) { upNext=n; upBody=b; }
+                    break;
+                }
+                Debug.Log(upNext!=null?"[VFXR] VEFX's search for EVE's clouds every 5 s is put off while they don't change":"[VFXR] VEFX's search for EVE's clouds not found: left as it is");
+            }
+            if(upNext==null) return;
+            if(listed!=now) { listed=now; upNext.SetValue(null,0f); return; }
+            // (0: it hasn't looked since they changed)
+            float next=(float)upNext.GetValue(null);
+            if(next>0&&next<1e9f&&(string)upBody.GetValue(null)==body) upNext.SetValue(null,1e9f);
         }
         // Overlapping layers are one (their length would count twice); then the closest are merged down to four.
         static System.Collections.Generic.List<Vector2> Merge(System.Collections.Generic.List<Vector2> layers)
@@ -129,8 +165,11 @@ namespace VFXReconfigured.Ksp
                     foreach(FieldInfo f in cloudsObject.GetFields(any)) fields.Append(f.Name+":"+f.FieldType.Name+" ");
                     Debug.Log("[VFXR] EVE's cloud layers not readable (body "+(bodyField!=null)+", layer "+(layerField!=null)+", radii "+(inner!=null&&outer!=null&&planet!=null)+
                         "): explosions are drawn over the clouds. CloudsObject fields: "+fields);
-                    cloudsObject=null;
+                    cloudsObject=null; return;
                 }
+                for(Type t=a.assembly.GetType("Atmosphere.CloudsManager");t!=null&&eveList==null;t=t.BaseType)
+                    eveList=t.GetField("ObjectList",BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.Static|BindingFlags.DeclaredOnly);
+                if(eveList==null) Debug.Log("[VFXR] EVE's list of its clouds not found: they're looked for on reaching each body");
                 return;
             }
             Debug.Log("[VFXR] EVE (Atmosphere.dll) not loaded: no cloud layers to hide explosions behind");
